@@ -2,8 +2,12 @@ import { S3Client } from '@aws-sdk/client-s3'
 
 export function getAwsCredentials() {
   const config = useRuntimeConfig()
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID || config.s3AccessKeyId
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || config.s3SecretAccessKey
+  const accessKeyId = process.env.S3_ACCESS_KEY_ID
+    || process.env.AWS_ACCESS_KEY_ID
+    || config.s3AccessKeyId
+  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY
+    || process.env.AWS_SECRET_ACCESS_KEY
+    || config.s3SecretAccessKey
 
   return accessKeyId && secretAccessKey
     ? { accessKeyId, secretAccessKey }

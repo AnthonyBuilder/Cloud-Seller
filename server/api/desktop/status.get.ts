@@ -1,30 +1,38 @@
 import { ScanCommand } from '@aws-sdk/lib-dynamodb'
 
 export default defineEventHandler(async (event) => {
-  let user
-  try {
-    user = await requireUser(event)
-  } catch (error) {
-    throw error
-  }
+  const user = await requireUser(event)
   const config = useRuntimeConfig()
   const tableName = process.env.DYNAMODB_TABLE || config.dynamodbTable
-  if (!tableName) throw createError({ statusCode: 503, message: 'Subscription storage is not configured' })
+  if (!tableName) {
+    throw createError({ statusCode: 503, statusMessage: 'DYNAMODB_TABLE não está configurado no servidor.' })
+  }
 
-  const { DynamoDBClient } = await import('@aws-sdk/client-dynamodb')
-  const { DynamoDBDocumentClient } = await import('@aws-sdk/lib-dynamodb')
-  const client = DynamoDBDocumentClient.from(new DynamoDBClient({
-    region: process.env.DYNAMODB_REGION || getAwsRegion(),
-    credentials: getAwsCredentials(),
-  }))
-  const response = await client.send(new ScanCommand({
-    TableName: String(tableName),
-    FilterExpression: 'sub = :sub AND begins_with(userId, :prefix)',
-    ExpressionAttributeValues: {
-      ':sub': user.sub,
-      ':prefix': 'backup-status#',
-    },
-  }))
+  let response
+  try {
+    const { DynamoDBClient } = await import('@aws-sdk/client-dynamodb')
+    const { DynamoDBDocumentClient } = await import('@aws-sdk/lib-dynamodb')
+    const client = DynamoDBDocumentClient.from(new DynamoDBClient({
+      region: process.env.DYNAMODB_REGION || process.env.S3_REGION || getAwsRegion(),
+      credentials: getAwsCredentials(),
+    }))
+    response = await client.send(new ScanCommand({
+      TableName: String(tableName),
+      FilterExpression: 'sub = :sub AND begins_with(userId, :prefix)',
+      ExpressionAttributeValues: {
+        ':sub': user.sub,
+        ':prefix': 'backup-status#',
+      },
+      ConsistentRead: true,
+    }))
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Erro desconhecido'
+    throw createError({
+      statusCode: 503,
+      statusMessage: `Não foi possível consultar os backups no DynamoDB: ${detail.slice(0, 240)}`,
+      cause: error,
+    })
+  }
   const devices = (response.Items || [])
     .filter(item => typeof item.deviceId === 'string')
     .map(item => ({

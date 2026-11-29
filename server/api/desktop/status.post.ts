@@ -43,6 +43,15 @@ export default defineEventHandler(async (event) => {
     region: process.env.DYNAMODB_REGION || getAwsRegion(),
     credentials: getAwsCredentials(),
   }))
-  await client.send(new PutCommand({ TableName: String(tableName), Item: status }))
+  try {
+    await client.send(new PutCommand({ TableName: String(tableName), Item: status }))
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Erro desconhecido'
+    throw createError({
+      statusCode: 503,
+      statusMessage: `Não foi possível sincronizar o backup no DynamoDB: ${detail.slice(0, 240)}`,
+      cause: error,
+    })
+  }
   return { ok: true }
 })

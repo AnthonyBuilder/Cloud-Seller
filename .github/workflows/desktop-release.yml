@@ -15,7 +15,7 @@ on:
       tag:
         description: 'Tag do release (ex.: desktop-v1.1.0)'
         required: true
-        default: 'desktop-v1.1.4'
+        default: 'desktop-v1.1.5'
       only_windows:
         description: 'Somente Windows (mais barato e rápido)'
         type: boolean
