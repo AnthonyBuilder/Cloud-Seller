@@ -33,7 +33,13 @@ function isAuthorizedPayment(value: unknown): value is MercadoPagoAuthorizedPaym
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const body = await readBody<MercadoPagoNotification>(event)
-  const dataId = typeof query['data.id'] === 'string' ? query['data.id'] : ''
+  const dataId = typeof query['data.id'] === 'string'
+    ? query['data.id']
+    : typeof body?.data?.id === 'string'
+      ? body.data.id
+      : typeof body?.data?.id === 'number'
+        ? String(body.data.id)
+        : ''
   if (!dataId) {
     throw createError({ statusCode: 400, statusMessage: 'Missing Mercado Pago notification resource ID' })
   }

@@ -18,6 +18,7 @@ const devices = ref<DesktopBackup[]>([])
 const loading = ref(true)
 const syncing = ref(false)
 const error = ref('')
+let syncTimer: number | undefined
 
 useHead({ title: 'Backups - Cloud Seller' })
 
@@ -71,6 +72,13 @@ onMounted(async () => {
     return
   }
   await refreshBackups()
+  syncTimer = window.setInterval(() => {
+    void refreshBackups()
+  }, 30_000)
+})
+
+onUnmounted(() => {
+  if (syncTimer !== undefined) window.clearInterval(syncTimer)
 })
 </script>
 

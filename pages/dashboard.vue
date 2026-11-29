@@ -128,6 +128,7 @@ const managingItem = ref(false)
 const readOnlyStorage = computed(() => storageSummary.value?.subscription?.status === 'expired')
 let db: IDBDatabase | null = null
 let trialExpiryTimer: number | undefined
+let desktopBackupSyncTimer: number | undefined
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
@@ -458,6 +459,9 @@ onMounted(async () => {
   try {
     await refreshSubscription()
     await refreshDesktopBackups()
+    desktopBackupSyncTimer = window.setInterval(() => {
+      void refreshDesktopBackups()
+    }, 30_000)
     if (!storageSummary.value?.subscription) {
       await navigateTo('/subscription')
       return
@@ -470,6 +474,12 @@ onMounted(async () => {
       return
     }
     uploadMessage.value = t('dash.msg.storageLoad')
+  }
+})
+
+onUnmounted(() => {
+  if (desktopBackupSyncTimer !== undefined) {
+    window.clearInterval(desktopBackupSyncTimer)
   }
 })
 

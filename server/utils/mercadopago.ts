@@ -37,6 +37,11 @@ export type MercadoPagoPayment = {
   metadata?: Record<string, unknown>
 }
 
+export type MercadoPagoPaymentSearch = {
+  results: MercadoPagoPayment[]
+  paging?: { total: number; limit: number; offset: number }
+}
+
 function getMercadoPagoSetting(name: 'MERCADOPAGO_ACCESS_TOKEN' | 'MERCADOPAGO_WEBHOOK_SECRET') {
   const config = useRuntimeConfig()
   const value = process.env[name]
@@ -133,6 +138,15 @@ export function getMercadoPagoPayment(id: string) {
   return mercadoPagoRequest<MercadoPagoPayment>(`/v1/payments/${encodeURIComponent(id)}`)
 }
 
+export function searchMercadoPagoPayments(preferenceId: string) {
+  const params = new URLSearchParams({
+    preference_id: preferenceId,
+    sort: 'date_created',
+    criteria: 'desc',
+  })
+  return mercadoPagoRequest<MercadoPagoPaymentSearch>(`/v1/payments/search?${params.toString()}`)
+}
+
 export function getMercadoPagoPreapproval(id: string) {
   return mercadoPagoRequest<MercadoPagoPreapproval>(`/preapproval/${encodeURIComponent(id)}`)
 }
@@ -154,7 +168,7 @@ export function verifyMercadoPagoWebhook(event: H3Event, dataId: string) {
   const requestId = getHeader(event, 'x-request-id')
   const query = getQuery(event)
 
-  if (!signature || !requestId || !dataId || query['data.id'] !== dataId) {
+  if (!signature || !requestId || !dataId) {
     throw createError({ statusCode: 401, statusMessage: 'Assinatura do webhook do Mercado Pago ausente ou inválida.' })
   }
 

@@ -155,6 +155,16 @@ onMounted(async () => {
         && !(subscription.value?.status === 'active' && subscription.value.paymentProvider === selectedProvider.value);
         attempt++
       ) {
+        if (route.query.method === 'pix') {
+          try {
+            await $fetch<{ status: 'active' | 'pending' | 'incomplete' }>('/api/billing/mercadopago/confirm', {
+              method: 'POST',
+              headers: authHeaders(),
+            })
+          } catch {
+            // Mantém o status local até a próxima consulta.
+          }
+        }
         await new Promise(resolve => window.setTimeout(resolve, 1500))
         await loadSubscription()
       }
@@ -223,6 +233,12 @@ async function openBillingPortal() {
 async function refreshPaymentStatus() {
   error.value = ''
   try {
+    if (subscription.value?.paymentProvider === 'mercadopago' && route.query.method === 'pix') {
+      await $fetch('/api/billing/mercadopago/confirm', {
+        method: 'POST',
+        headers: authHeaders(),
+      })
+    }
     await loadSubscription()
     notice.value = subscription.value?.status === 'active'
       ? t('billing.pay.confirmed')

@@ -17,6 +17,16 @@ const path = require('node:path')
 const { pipeline } = require('node:stream/promises')
 const { Readable } = require('node:stream')
 
+process.on('uncaughtException', error => {
+  const logPath = path.join(os.tmpdir(), 'cloud-seller-backup.log')
+  try {
+    fs.appendFileSync(logPath, `${new Date().toISOString()} ${error.stack || error.message}\n`)
+  } catch {}
+  try {
+    dialog.showErrorBox('Cloud Seller Backup - erro', error.stack || error.message)
+  } catch {}
+})
+
 let buildConfig = {}
 try {
   buildConfig = require('./app-config.json')
@@ -39,6 +49,7 @@ let manifest = {}
 let tray
 let isQuitting = false
 let dailyBackupRunning = false
+let statusSyncTimer
 
 const userData = () => app.getPath('userData')
 const settingsPath = () => path.join(userData(), 'settings.json')
@@ -746,10 +757,16 @@ app.whenReady().then(async () => {
   createTray()
   if (tokens?.idToken) await startWatcher()
   if (tokens?.idToken) await reportBackupStatus()
+  statusSyncTimer = setInterval(() => {
+    if (!isQuitting && tokens?.idToken) {
+      void reportBackupStatus()
+    }
+  }, 30_000)
 })
 
 app.on('before-quit', () => {
   isQuitting = true
+  if (statusSyncTimer) clearInterval(statusSyncTimer)
   if (dailyTimer) clearInterval(dailyTimer)
   if (watcher) void watcher.close()
 })
@@ -805,5 +822,5 @@ ipcMain.handle('backup:run-now', () => queueTask(() => runFullBackup({ nightly: 
 ipcMain.handle('backup:list', listBackups)
 ipcMain.handle('backup:restore', (_event, keys) => restoreFiles(keys))
 ipcMain.handle('backup:open-dashboard', async () => {
-  await shell.openExternal(validateServerUrl(settings.serverUrl))
+  await shell.openExternal(`${validateServerUrl(settings.serverUrl)}/backups`)
 })
