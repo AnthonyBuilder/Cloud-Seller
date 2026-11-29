@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "node prepare-config.cjs && electron-builder --config electron-builder.yml",
-    "test": "node ../scripts/check-backup.cjs"
+    "test": "node ../scripts/check-backup.cjs",
+    "dist:win": "node prepare-config.cjs && electron-builder --config electron-builder.yml --win --publish never"
   },
   "dependencies": {
     "chokidar": "^4.0.3"

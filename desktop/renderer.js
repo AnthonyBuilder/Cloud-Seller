@@ -129,6 +129,7 @@ async function loadState() {
     $('#retention-days').value = appState.settings.retentionDays || 30
     renderNextBackup()
     setConnected(appState.connected, appState.encryptedStorage)
+    if (appState.sessionExpiredMessage) showNotice(appState.sessionExpiredMessage, 'error')
   } catch (error) {
     showNotice(error.message, 'error')
   }
@@ -136,6 +137,15 @@ async function loadState() {
 
 window.backupApi.onStatus(status => {
   elements.backupProgress.textContent = status.message
+  if (status.type === 'session-expired') {
+    // Sessão encerrada (expirou, 401 ou saída pela bandeja): volta para a tela de "Conectar conta".
+    if (appState) appState.connected = false
+    backups = []
+    renderBackups()
+    setConnected(false)
+    showNotice(status.message, 'error')
+    return
+  }
   if (status.type === 'error') showNotice(status.message, 'error')
   if (status.type === 'success') showNotice(status.message, 'success')
 })

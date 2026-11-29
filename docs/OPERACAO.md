@@ -69,6 +69,17 @@ A lixeira usa o prefixo `trash/<usuário>/` no mesmo bucket.
    git push origin desktop-v1.1.0
    ```
    O workflow `.github/workflows/desktop-release.yml` gera o instalador de Windows, macOS e Linux e cria o release.
+   Também dá para rodar manualmente em *Actions > Publicar app de backup (desktop) > Run workflow*
+   (marque "Somente Windows" para gastar menos minutos).
+   **Sem Actions (ex.: problema de cobrança no GitHub):** gere e publique pela sua máquina Windows:
+   ```powershell
+   .\scripts\release-desktop.ps1 -ServerUrl https://seu-dominio.com -Publish -Tag desktop-v1.1.0
+   ```
+   (precisa do GitHub CLI: `gh auth login`). Ou rode sem `-Publish` e envie
+   `desktop\release\Cloud-Seller-Backup-Setup.exe` em *Releases > Draft a new release*.
+   **Atenção:** se o repositório for privado, o link de download só funciona para quem tem acesso ao repositório
+   (os clientes verão 404). Torne o repositório público ou hospede o instalador em outro lugar
+   (ex.: S3 público) e ajuste `NUXT_PUBLIC_DESKTOP_DOWNLOAD_BASE`.
 3. A página `/backup` aponta para `https://github.com/AnthonyBuilder/Cloud-Seller/releases/latest/download/<arquivo>`.
    Se mudar de repositório, ajuste `NUXT_PUBLIC_DESKTOP_DOWNLOAD_BASE` e `NUXT_PUBLIC_DESKTOP_RELEASES_URL`.
 4. No Cognito, o app client do desktop precisa do callback `http://localhost:53682/callback`

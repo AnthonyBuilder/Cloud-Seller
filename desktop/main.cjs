@@ -202,8 +202,44 @@ async function loadTokens() {
     return JSON.parse(safeStorage.decryptString(encrypted))
   } catch (error) {
     if (error.code === 'ENOENT') return null
-    throw error
+    // Arquivo corrompido ou criptografado por outro usuário/máquina: descarta e pede novo login,
+    // em vez de impedir o app de abrir.
+    await fsp.rm(authPath(), { force: true }).catch(() => {})
+    return null
   }
+}
+
+let sessionNotice = ''
+
+// Encerra a sessão por completo: memória, arquivo salvo, observador de pastas e agendador.
+async function clearSession(reason = '') {
+  tokens = null
+  if (watcher) {
+    const current = watcher
+    watcher = null
+    await current.close().catch(() => {})
+  }
+  if (dailyTimer) {
+    clearInterval(dailyTimer)
+    dailyTimer = null
+  }
+  await fsp.rm(authPath(), { force: true }).catch(() => {})
+  if (reason) {
+    if (mainWindow && !mainWindow.isDestroyed()) notify(reason, 'session-expired')
+    else sessionNotice = reason
+  }
+}
+
+class SessionExpiredError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'SessionExpiredError'
+  }
+}
+
+async function expireSession(message) {
+  await clearSession(message)
+  throw new SessionExpiredError(message)
 }
 
 async function startLogin() {
@@ -223,6 +259,8 @@ async function startLogin() {
     redirect_uri: config.redirectUri,
     code_challenge: challenge,
     code_challenge_method: 'S256',
+    // Força digitar as credenciais de novo (permite trocar de conta após sair).
+    prompt: 'login',
     state,
   }).toString()
 
@@ -260,8 +298,7 @@ async function currentIdToken() {
   if (!tokens?.idToken) throw new Error('Conecte sua conta antes de iniciar o backup.')
   if (tokens.expiresAt > Date.now() + 60_000) return tokens.idToken
   if (!tokens.refreshToken) {
-    tokens = null
-    throw new Error('Sua sessão expirou. Conecte sua conta novamente.')
+    await expireSession('Sua sessão expirou. Conecte sua conta novamente.')
   }
 
   const config = await getCognitoConfig()
@@ -276,8 +313,7 @@ async function currentIdToken() {
     }),
   })
   if (!response.ok) {
-    tokens = null
-    throw new Error('Não foi possível renovar a sessão. Conecte sua conta novamente.')
+    await expireSession('Sua sessão expirou. Conecte sua conta novamente.')
   }
 
   const result = await response.json()
@@ -299,6 +335,9 @@ async function apiRequest(route, options = {}) {
       ...options.headers,
     },
   })
+  if (response.status === 401) {
+    await expireSession('Sua sessão não é mais válida. Conecte sua conta novamente.')
+  }
   if (!response.ok) {
     const detail = await response.text()
     throw new Error(`Servidor respondeu ${response.status}: ${detail.slice(0, 180)}`)
@@ -584,6 +623,16 @@ async function getState() {
   if (!settings) settings = { ...defaultSettings(), ...await readJson(settingsPath(), {}) }
   if (!manifest || !Object.keys(manifest).length) manifest = await readJson(manifestPath(), {})
   if (!tokens) tokens = await loadTokens()
+  if (tokens?.idToken && tokens.expiresAt <= Date.now() + 60_000) {
+    // Expirado: tenta renovar em silêncio; se não der, limpa a sessão (a tela mostra "Conectar conta").
+    try {
+      await currentIdToken()
+    } catch {
+      // SessionExpiredError já limpou a sessão; falha de rede mantém a sessão para tentar depois.
+    }
+  }
+  const sessionExpiredMessage = sessionNotice
+  sessionNotice = ''
   const nextNightly = settings.dailyBackup && settings.folders.length
     ? nextNightlyRun({ lastDailyBackup: settings.lastDailyBackup, backupTime: settings.backupTime }).toISOString()
     : null
@@ -591,6 +640,7 @@ async function getState() {
     settings,
     nextNightlyBackup: nextNightly,
     connected: Boolean(tokens?.idToken),
+    sessionExpiredMessage,
     encryptedStorage: safeStorage.isEncryptionAvailable(),
   }
 }
@@ -629,8 +679,9 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir Cloud Seller Backup', click: () => mainWindow?.show() },
     { label: 'Fazer backup agora', click: () => queueTask(runFullBackup) },
+    { label: 'Sair da conta', click: () => { void clearSession('Você saiu da conta. Conecte novamente para continuar.') } },
     { type: 'separator' },
-    { label: 'Sair', click: () => app.quit() },
+    { label: 'Fechar o aplicativo', click: () => app.quit() },
   ]))
   tray.on('click', () => mainWindow?.show())
 }
@@ -658,13 +709,7 @@ app.on('activate', () => {
 ipcMain.handle('backup:get-state', getState)
 ipcMain.handle('backup:login', startLogin)
 ipcMain.handle('backup:logout', async () => {
-  tokens = null
-  if (watcher) {
-    await watcher.close()
-    watcher = null
-  }
-  if (dailyTimer) clearInterval(dailyTimer)
-  await fsp.rm(authPath(), { force: true })
+  await clearSession()
   return { connected: false }
 })
 ipcMain.handle('backup:select-folders', async () => {
