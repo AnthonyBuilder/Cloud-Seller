@@ -291,6 +291,7 @@ async function startLogin() {
 
   notify('Conta conectada com segurança.', 'success')
   await startWatcher()
+  await reportBackupStatus()
   return { connected: true, encryptedStorage: safeStorage.isEncryptionAvailable() }
 }
 
@@ -744,6 +745,7 @@ app.whenReady().then(async () => {
   createWindow()
   createTray()
   if (tokens?.idToken) await startWatcher()
+  if (tokens?.idToken) await reportBackupStatus()
 })
 
 app.on('before-quit', () => {

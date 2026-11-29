@@ -1107,7 +1107,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <NuxtLink to="/dashboard?view=recent" :class="{ active: currentCollection === 'recent' }"><IconSymbol name="clock" /> {{ t('dash.nav.recent') }}</NuxtLink>
         <NuxtLink to="/dashboard?view=favorites" :class="{ active: currentCollection === 'favorites' }"><IconSymbol name="star" /> {{ t('dash.nav.favorites') }}</NuxtLink>
         <NuxtLink to="/trash"><IconSymbol name="trash" /> {{ t('dash.nav.trash') }}</NuxtLink>
-        <NuxtLink to="/backup"><IconSymbol name="cloud-upload" /> {{ t('dash.nav.backup') }}</NuxtLink>
+        <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> {{ t('dash.nav.backup') }}</NuxtLink>
         <NuxtLink to="/conta"><IconSymbol name="user" /> {{ t('dash.nav.account') }}</NuxtLink>
       </nav>
 
@@ -1193,7 +1193,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             <span class="eyebrow">BACKUP</span>
             <h2 id="backup-status-title">Computadores protegidos</h2>
           </div>
-          <NuxtLink class="text-link" to="/backup">Gerenciar aplicativo</NuxtLink>
+          <NuxtLink class="text-link" to="/backups">Ver todos os backups</NuxtLink>
         </div>
         <div class="backup-overview">
           <article>
@@ -1235,7 +1235,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             <strong>Nenhum computador configurado</strong>
             <p>Instale o aplicativo de backup e selecione as pastas que deseja proteger.</p>
           </div>
-          <NuxtLink class="button button-primary button-small" to="/backup">Configurar backup</NuxtLink>
+          <NuxtLink class="button button-primary button-small" to="/backups">Configurar backup</NuxtLink>
         </div>
       </section>
 

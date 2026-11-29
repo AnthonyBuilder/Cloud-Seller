@@ -230,7 +230,7 @@ function logout() {
           <NuxtLink to="/dashboard">{{ t('auth.account.linkFiles') }}</NuxtLink>
           <NuxtLink to="/trash">{{ t('auth.account.linkTrash') }}</NuxtLink>
           <NuxtLink to="/subscription">{{ t('auth.account.linkBilling') }}</NuxtLink>
-          <NuxtLink to="/backup">{{ t('auth.account.linkBackup') }}</NuxtLink>
+          <NuxtLink to="/backups">{{ t('auth.account.linkBackup') }}</NuxtLink>
           <button class="auth-link-button" type="button" @click="logout">{{ t('auth.account.logout') }}</button>
         </nav>
       </template>
