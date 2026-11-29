@@ -8,6 +8,9 @@ Marque cada item. Sem eles, o recurso correspondente não funciona.
 | Variável | Para quê | Exemplo |
 |---|---|---|
 | `NUXT_PUBLIC_APP_URL` | Domínio público, em HTTPS | `https://cloudseller.com.br` |
+| `AWS_REGION`, `S3_REGION`, `DYNAMODB_REGION` | Região dos recursos AWS | `us-east-2` |
+| `S3_BUCKET`, `DYNAMODB_TABLE` | Bucket S3 e tabela DynamoDB | nomes reais da AWS |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Credenciais do servidor para S3 e DynamoDB | somente nos secrets da Vercel |
 | `MERCADOPAGO_ACCESS_TOKEN` | Cobrança em reais (token de produção) | `APP_USR-...` |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Validação do webhook do Mercado Pago | assinatura secreta do painel |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Cobrança em USD/EUR | do painel do Stripe |

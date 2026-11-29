@@ -13,7 +13,10 @@ export default defineEventHandler(async (event) => {
     const { DynamoDBClient } = await import('@aws-sdk/client-dynamodb')
     const { DynamoDBDocumentClient } = await import('@aws-sdk/lib-dynamodb')
     const client = DynamoDBDocumentClient.from(new DynamoDBClient({
-      region: process.env.DYNAMODB_REGION || process.env.S3_REGION || getAwsRegion(),
+      region: process.env.DYNAMODB_REGION
+        || (config as { dynamodbRegion?: string }).dynamodbRegion
+        || process.env.S3_REGION
+        || getAwsRegion(),
       credentials: getAwsCredentials(),
     }))
     response = await client.send(new ScanCommand({

@@ -31,6 +31,7 @@ export default defineNuxtConfig({
     s3AccessKeyId: process.env.S3_ACCESS_KEY_ID || '',
     s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
     dynamodbTable: process.env.DYNAMODB_TABLE || '',
+    dynamodbRegion: process.env.DYNAMODB_REGION || process.env.AWS_REGION || process.env.S3_REGION || 'us-east-2',
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
     mercadoPagoAccessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || '',
