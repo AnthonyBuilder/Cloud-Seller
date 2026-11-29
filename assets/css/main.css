@@ -7117,9 +7117,47 @@ body::before {
   font-size: 12px;
 }
 
+.pix-payment-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pix-payment-methods button {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--bd-e0e7ef);
+  border-radius: 9px;
+  background: var(--bg-fff);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pix-payment-methods button.is-selected {
+  border-color: #438ac7;
+  background: var(--bg-f2f8fd);
+  box-shadow: 0 0 0 2px rgba(67, 138, 199, .1);
+}
+
+.pix-payment-methods strong {
+  color: var(--fg-294560);
+  font-size: 13px;
+}
+
+.pix-payment-methods small {
+  color: var(--fg-73859a);
+  font-size: 11px;
+}
+
 @media (max-width: 480px) {
   .payment-provider-picker {
     padding: 11px;
+  }
+  .pix-payment-methods {
+    grid-template-columns: 1fr;
   }
 }
 

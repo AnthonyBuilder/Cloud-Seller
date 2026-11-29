@@ -5,6 +5,22 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const subscription = await getSubscription(user.sub)
   if (
+    subscription?.paymentProvider === 'mercadopago'
+    && subscription.mercadoPagoPaymentMethod === 'pix'
+    && (subscription.status === 'active' || subscription.status === 'past_due')
+  ) {
+    await updateSubscriptionBilling(user.sub, {
+      status: 'canceled',
+      planId: subscription.planId,
+      paymentProvider: 'mercadopago',
+      mercadoPagoPaymentMethod: 'pix',
+      mercadoPagoPreferenceId: '',
+      mercadoPagoInitPoint: '',
+      currentPeriodEnd: 0,
+    })
+    return { status: 'canceled' }
+  }
+  if (
     !subscription
     || subscription.paymentProvider !== 'mercadopago'
     || !subscription.mercadoPagoPreapprovalId

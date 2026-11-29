@@ -1,6 +1,7 @@
 import { getQuery } from 'h3'
 import {
   getMercadoPagoAuthorizedPayment,
+  getMercadoPagoPayment,
   getMercadoPagoPreapproval,
   verifyMercadoPagoWebhook,
 } from '../../../utils/mercadopago'
@@ -39,6 +40,42 @@ export default defineEventHandler(async (event) => {
   verifyMercadoPagoWebhook(event, dataId)
 
   const topic = String(query.type || query.topic || body?.type || body?.topic || '')
+  if (topic === 'payment') {
+    const payment = await getMercadoPagoPayment(dataId)
+    const externalReference = payment.external_reference
+      || (typeof payment.metadata?.userId === 'string' ? payment.metadata.userId : '')
+    if (!externalReference) return { received: true }
+
+    const subscription = await getSubscription(externalReference)
+    if (
+      !subscription
+      || subscription.paymentProvider !== 'mercadopago'
+      || subscription.mercadoPagoPaymentMethod !== 'pix'
+      || subscription.status === 'active'
+    ) {
+      return { received: true }
+    }
+
+    if (payment.status === 'approved') {
+      const interval = subscription.billingInterval || 'month'
+      const periodEnd = interval === 'year'
+        ? Date.now() + 365 * 24 * 60 * 60 * 1000
+        : Date.now() + 30 * 24 * 60 * 60 * 1000
+      await updateSubscriptionBilling(externalReference, {
+        status: 'active',
+        planId: subscription.planId,
+        paymentProvider: 'mercadopago',
+        mercadoPagoPaymentMethod: 'pix',
+        mercadoPagoPreferenceId: subscription.mercadoPagoPreferenceId,
+        mercadoPagoInitPoint: '',
+        currentPeriodEnd: periodEnd,
+        billingInterval: interval,
+        currency: 'BRL',
+      })
+    }
+    return { received: true }
+  }
+
   if (topic === 'subscription_preapproval') {
     const preapproval = await getMercadoPagoPreapproval(dataId)
     if (preapproval.id !== dataId || !preapproval.external_reference) return { received: true }

@@ -28,6 +28,7 @@ type Subscription = {
 }
 
 type PaymentProvider = 'stripe' | 'mercadopago'
+type MercadoPagoPaymentMethod = 'preapproval' | 'pix'
 
 const plans = ref<Plan[]>([])
 const subscription = ref<Subscription | null>(null)
@@ -37,6 +38,9 @@ const startingCheckout = ref(false)
 const openingPortal = ref(false)
 const error = ref('')
 const notice = ref('')
+const mercadoPagoPaymentMethod = ref<MercadoPagoPaymentMethod>(
+  route.query.method === 'pix' ? 'pix' : 'preapproval',
+)
 
 const requestedPlanId = computed(() => typeof route.query.plan === 'string' ? route.query.plan : '')
 const selectedPlan = computed(() => {
@@ -188,6 +192,7 @@ async function startCheckout() {
         planId: selectedPlan.value.id,
         currency: effectiveCurrency.value,
         interval: effectiveInterval.value,
+        paymentMethod: effectiveCurrency.value === 'BRL' ? mercadoPagoPaymentMethod.value : undefined,
         locale: locale.value,
       },
     })
@@ -296,9 +301,29 @@ async function refreshPaymentStatus() {
             />
             <span>
               <strong>{{ t(`billing.currency.option.${option}`) }}</strong>
-              <small>{{ t('billing.pay.optionLine', { price: priceFor(selectedPlan, option), cycle: effectiveInterval === 'year' ? t('billing.interval.perYearSpaced') : t('billing.interval.perMonthSpaced'), provider: providerOf(option) === 'mercadopago' ? t('billing.pay.providerMp') : t('billing.pay.providerStripe') }) }}</small>
+              <small>{{ t('billing.pay.optionLine', { price: priceFor(selectedPlan, option), cycle: effectiveInterval === 'year' ? t('billing.interval.perYearSpaced') : t('billing.interval.perMonthSpaced'), provider: providerOf(option) === 'mercadopago' ? (mercadoPagoPaymentMethod === 'pix' ? t('billing.pay.providerPix') : t('billing.pay.providerMp')) : t('billing.pay.providerStripe') }) }}</small>
             </span>
           </label>
+          <div v-if="effectiveCurrency === 'BRL'" class="pix-payment-methods" role="group" :aria-label="t('billing.pay.methodGroup')">
+            <button
+              type="button"
+              :class="{ 'is-selected': mercadoPagoPaymentMethod === 'preapproval' }"
+              :aria-pressed="mercadoPagoPaymentMethod === 'preapproval'"
+              @click="mercadoPagoPaymentMethod = 'preapproval'"
+            >
+              <strong>{{ t('billing.pay.methodCard') }}</strong>
+              <small>{{ t('billing.pay.methodCardHint') }}</small>
+            </button>
+            <button
+              type="button"
+              :class="{ 'is-selected': mercadoPagoPaymentMethod === 'pix' }"
+              :aria-pressed="mercadoPagoPaymentMethod === 'pix'"
+              @click="mercadoPagoPaymentMethod = 'pix'"
+            >
+              <strong>{{ t('billing.pay.methodPix') }}</strong>
+              <small>{{ t('billing.pay.methodPixHint') }}</small>
+            </button>
+          </div>
         </fieldset>
 
         <p v-if="planExceedsUsage" class="auth-error" role="alert">
@@ -311,7 +336,9 @@ async function refreshPaymentStatus() {
           {{ t('billing.pay.pastDueNote') }}
         </p>
         <p v-else class="payment-security-note">
-          {{ selectedProvider === 'mercadopago' ? t('billing.pay.processorMp') : t('billing.pay.processorStripe') }}
+          {{ selectedProvider === 'mercadopago'
+            ? (mercadoPagoPaymentMethod === 'pix' ? t('billing.pay.processorPix') : t('billing.pay.processorMp'))
+            : t('billing.pay.processorStripe') }}
           {{ t('billing.pay.cardNotStored') }}
         </p>
 

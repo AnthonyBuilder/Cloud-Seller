@@ -16,6 +16,7 @@ export const FREE_TRIAL_DURATION_MS = 24 * 60 * 60 * 1000
 
 export type StoragePlan = CatalogPlan
 export type PaymentProvider = 'stripe' | 'mercadopago'
+export type MercadoPagoPaymentMethod = 'preapproval' | 'pix'
 export type SubscriptionRecord = {
   userId: string
   planId: StoragePlan['id']
@@ -27,6 +28,8 @@ export type SubscriptionRecord = {
   stripeCheckoutSessionId?: string
   mercadoPagoPreapprovalId?: string
   mercadoPagoInitPoint?: string
+  mercadoPagoPreferenceId?: string
+  mercadoPagoPaymentMethod?: MercadoPagoPaymentMethod
   currentPeriodEnd?: number
   cancelAtPeriodEnd?: boolean
   billingInterval?: BillingInterval
@@ -84,8 +87,19 @@ export async function getSubscription(userId: string) {
 }
 
 export function getSubscriptionStatus(subscription: SubscriptionRecord, now = Date.now()) {
-  if (subscription.status !== 'trial') return subscription.status
-  return subscription.trialEndsAt && subscription.trialEndsAt > now ? 'trial' : 'expired'
+  if (subscription.status === 'trial') {
+    return subscription.trialEndsAt && subscription.trialEndsAt > now ? 'trial' : 'expired'
+  }
+  if (
+    subscription.status === 'active'
+    && subscription.paymentProvider === 'mercadopago'
+    && subscription.mercadoPagoPaymentMethod === 'pix'
+    && subscription.currentPeriodEnd
+    && subscription.currentPeriodEnd <= now
+  ) {
+    return 'expired'
+  }
+  return subscription.status
 }
 
 export async function assertTrialNotExpired(userId: string) {
@@ -224,6 +238,8 @@ export async function updateSubscriptionBilling(
     stripeCheckoutSessionId?: string
     mercadoPagoPreapprovalId?: string
     mercadoPagoInitPoint?: string
+    mercadoPagoPreferenceId?: string
+    mercadoPagoPaymentMethod?: MercadoPagoPaymentMethod
     currentPeriodEnd?: number
     cancelAtPeriodEnd?: boolean
     // Só é gravado quando informado (checkout); os webhooks preservam o valor existente.
@@ -234,7 +250,7 @@ export async function updateSubscriptionBilling(
   await getDocumentClient().send(new UpdateCommand({
     TableName: getTableName(),
     Key: { userId },
-    UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}${values.currency ? ', currency = :currency' : ''}`,
+    UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, mercadoPagoPreferenceId = :preferenceId, mercadoPagoPaymentMethod = :paymentMethod, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}${values.currency ? ', currency = :currency' : ''}`,
     ExpressionAttributeNames: { '#status': 'status' },
     ExpressionAttributeValues: {
       ...(values.billingInterval ? { ':billingInterval': values.billingInterval } : {}),
@@ -247,6 +263,8 @@ export async function updateSubscriptionBilling(
       ':checkoutSessionId': values.stripeCheckoutSessionId || '',
       ':preapprovalId': values.mercadoPagoPreapprovalId || '',
       ':initPoint': values.mercadoPagoInitPoint || '',
+      ':preferenceId': values.mercadoPagoPreferenceId || '',
+      ':paymentMethod': values.mercadoPagoPaymentMethod || 'preapproval',
       ':periodEnd': values.currentPeriodEnd || 0,
       ':cancelAtPeriodEnd': Boolean(values.cancelAtPeriodEnd),
     },
@@ -286,6 +304,27 @@ export async function saveMercadoPagoCheckout(
       ':provider': 'mercadopago',
       ':incomplete': 'incomplete',
       ':active': 'active',
+    },
+  }))
+}
+
+export async function saveMercadoPagoPixCheckout(
+  userId: string,
+  preferenceId: string,
+  initPoint: string,
+) {
+  await getDocumentClient().send(new UpdateCommand({
+    TableName: getTableName(),
+    Key: { userId },
+    UpdateExpression: 'SET mercadoPagoPreferenceId = :preferenceId, mercadoPagoInitPoint = :initPoint, mercadoPagoPaymentMethod = :paymentMethod',
+    ConditionExpression: 'paymentProvider = :provider AND #status = :incomplete',
+    ExpressionAttributeNames: { '#status': 'status' },
+    ExpressionAttributeValues: {
+      ':preferenceId': preferenceId,
+      ':initPoint': initPoint,
+      ':paymentMethod': 'pix',
+      ':provider': 'mercadopago',
+      ':incomplete': 'incomplete',
     },
   }))
 }

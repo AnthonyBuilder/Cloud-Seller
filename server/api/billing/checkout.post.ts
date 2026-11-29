@@ -2,13 +2,13 @@ import Stripe from 'stripe'
 import { enabledCurrencies, isCurrency, providerForCurrency } from '../../../utils/currency'
 import { isLocale, stripeLocaleFor } from '../../../utils/locale'
 import { getPlanPriceCents, isBillingInterval } from '../../../utils/plan-catalog'
-import { createMercadoPagoPreapproval } from '../../utils/mercadopago'
+import { createMercadoPagoPixPreference, createMercadoPagoPreapproval } from '../../utils/mercadopago'
 import type { PaymentProvider } from '../../utils/subscriptions'
-import { saveMercadoPagoCheckout, saveStripeCheckoutSession } from '../../utils/subscriptions'
+import { saveMercadoPagoCheckout, saveMercadoPagoPixCheckout, saveStripeCheckoutSession } from '../../utils/subscriptions'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readBody<{ planId?: unknown; currency?: unknown; interval?: unknown; provider?: unknown; locale?: unknown }>(event)
+  const body = await readBody<{ planId?: unknown; currency?: unknown; interval?: unknown; provider?: unknown; paymentMethod?: unknown; locale?: unknown }>(event)
   const uiLocale = isLocale(body.locale) ? body.locale : 'pt-BR'
   const plan = findStoragePlan(body.planId)
   if (!plan) {
@@ -70,6 +70,50 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 422, message: 'An account email is required for Mercado Pago subscriptions' })
     }
 
+    if (body.paymentMethod === 'pix') {
+      if (existing?.mercadoPagoPaymentMethod === 'pix'
+        && existing.status === 'incomplete'
+        && existing.mercadoPagoInitPoint
+        && (existing.billingInterval || 'month') === interval) {
+        return { url: existing.mercadoPagoInitPoint }
+      }
+
+      await updateSubscriptionBilling(user.sub, {
+        status: 'incomplete',
+        planId: plan.id,
+        paymentProvider: 'mercadopago',
+        billingInterval: interval,
+        currency,
+        mercadoPagoPaymentMethod: 'pix',
+      })
+      const preference = await createMercadoPagoPixPreference({
+        external_reference: user.sub,
+        notification_url: `${appUrl}/api/billing/mercadopago/webhook`,
+        back_urls: {
+          success: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+          failure: `${appUrl}/payment?checkout=cancelled&provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+          pending: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+        },
+        items: [{
+          id: plan.id,
+          title: `Cloud Seller ${plan.name}`,
+          description: `${plan.storage}${interval === 'year' ? ' (anual)' : ' (mensal)'}`,
+          quantity: 1,
+          currency_id: 'BRL',
+          unit_price: priceCents / 100,
+        }],
+        payer: { email: payerEmail },
+        metadata: { userId: user.sub, planId: plan.id, interval, paymentMethod: 'pix' },
+      })
+
+      const initPoint = preference.init_point
+      if (!preference.id || !initPoint) {
+        throw createError({ statusCode: 502, message: 'Mercado Pago did not return a PIX checkout URL' })
+      }
+      await saveMercadoPagoPixCheckout(user.sub, preference.id, initPoint)
+      return { url: initPoint }
+    }
+
     if (
       existing?.paymentProvider === 'mercadopago'
       && existing.status === 'incomplete'
@@ -85,6 +129,7 @@ export default defineEventHandler(async (event) => {
       paymentProvider: 'mercadopago',
       billingInterval: interval,
       currency,
+      mercadoPagoPaymentMethod: 'preapproval',
     })
     const preapproval = await createMercadoPagoPreapproval({
       reason: `Cloud Seller ${plan.name} - ${plan.storage}${interval === 'year' ? ' (anual)' : ''}`,

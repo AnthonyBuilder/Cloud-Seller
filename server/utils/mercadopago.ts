@@ -22,6 +22,21 @@ export type MercadoPagoAuthorizedPayment = {
   }
 }
 
+export type MercadoPagoPreference = {
+  id: string
+  init_point?: string
+  sandbox_init_point?: string
+}
+
+export type MercadoPagoPayment = {
+  id: number
+  status: string
+  status_detail?: string
+  external_reference?: string
+  date_approved?: string
+  metadata?: Record<string, unknown>
+}
+
 function getMercadoPagoSetting(name: 'MERCADOPAGO_ACCESS_TOKEN' | 'MERCADOPAGO_WEBHOOK_SECRET') {
   const config = useRuntimeConfig()
   const value = process.env[name]
@@ -79,6 +94,44 @@ export function createMercadoPagoPreapproval(body: {
     method: 'POST',
     body: { ...body, status: 'pending' },
   })
+}
+
+export function createMercadoPagoPixPreference(body: {
+  external_reference: string
+  notification_url: string
+  back_urls: { success: string; failure: string; pending: string }
+  items: Array<{
+    id: string
+    title: string
+    description: string
+    quantity: number
+    currency_id: 'BRL'
+    unit_price: number
+  }>
+  payer: { email: string }
+  metadata: Record<string, unknown>
+}) {
+  return mercadoPagoRequest<MercadoPagoPreference>('/checkout/preferences', {
+    method: 'POST',
+    body: {
+      ...body,
+      binary_mode: true,
+      auto_return: 'approved',
+      payment_methods: {
+        excluded_payment_types: [
+          { id: 'credit_card' },
+          { id: 'debit_card' },
+          { id: 'ticket' },
+          { id: 'atm' },
+          { id: 'account_money' },
+        ],
+      },
+    },
+  })
+}
+
+export function getMercadoPagoPayment(id: string) {
+  return mercadoPagoRequest<MercadoPagoPayment>(`/v1/payments/${encodeURIComponent(id)}`)
 }
 
 export function getMercadoPagoPreapproval(id: string) {
