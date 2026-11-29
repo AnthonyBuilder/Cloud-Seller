@@ -34,6 +34,8 @@ export default defineEventHandler(async (event) => {
       paymentProvider: record.paymentProvider || (record.stripeSubscriptionId ? 'stripe' : undefined),
       status: getSubscriptionStatus(record),
       billingInterval: record.billingInterval || 'month',
+      // Moeda da cobrança: gravada no checkout; assinaturas antigas: Mercado Pago = BRL, Stripe = USD.
+      currency: record.currency || (record.paymentProvider === 'mercadopago' ? 'BRL' : 'USD'),
       trialEndsAt: record.trialEndsAt,
     },
     usedBytes: usage.usedBytes,

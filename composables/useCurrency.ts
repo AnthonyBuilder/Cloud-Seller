@@ -4,7 +4,7 @@ import { buildPlanCatalog, isBillingInterval, resolvePriceBook, type BillingInte
 // Moeda do visitante: escolha manual (cookie) > país detectado pela Vercel > idioma do navegador > USD.
 export function useCurrency() {
   const config = useRuntimeConfig()
-  const enableEur = String(config.public.enableEur) === 'true'
+  const enableEur = String(config.public.enableEur) !== 'false'
   const available = enabledCurrencies(enableEur)
 
   const cookie = useCookie<string | null>('cs_currency', {

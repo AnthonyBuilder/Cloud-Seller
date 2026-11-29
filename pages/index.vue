@@ -1,15 +1,17 @@
 <script setup lang="ts">
-useHead({
-  title: 'Cloud Seller',
-  meta: [
-    { name: 'description', content: 'Cloud Seller - seus arquivos seguros e sempre ao seu alcance.' },
-  ],
-})
+const { t, locale } = useT()
 
-const planDetails: Record<string, { description: string; featured: boolean }> = {
-  essencial: { description: 'Para guardar o que importa.', featured: false },
-  pro: { description: 'Mais espaço para sua rotina.', featured: true },
-  familia: { description: 'Espaço para todo mundo.', featured: false },
+useHead(() => ({
+  title: t('marketing.home.meta.title'),
+  meta: [
+    { name: 'description', content: t('marketing.home.meta.description') },
+  ],
+}))
+
+const planFeatured: Record<string, boolean> = {
+  essencial: false,
+  pro: true,
+  familia: false,
 }
 
 const { currency, setCurrency, available: availableCurrencies } = useCurrency()
@@ -17,17 +19,21 @@ const { interval, setInterval: setBillingInterval } = useBillingInterval()
 const catalog = usePlanCatalog()
 const plans = computed(() => catalog.map(plan => ({
   id: plan.id,
-  name: plan.name,
+  name: t(`marketing.plan.${plan.id}.name`),
   storage: plan.storage,
-  description: planDetails[plan.id]?.description ?? '',
-  featured: planDetails[plan.id]?.featured ?? false,
-  price: formatMoney(getPlanPriceCents(plan, currency.value, interval.value), currency.value),
-  perMonth: formatMoney(Math.round(getPlanPriceCents(plan, currency.value, interval.value) / (interval.value === 'year' ? 12 : 1)), currency.value),
+  description: t(`marketing.plan.${plan.id}.description`),
+  featured: planFeatured[plan.id] ?? false,
+  price: formatMoney(getPlanPriceCents(plan, currency.value, interval.value), currency.value, locale.value),
+  perMonth: formatMoney(Math.round(getPlanPriceCents(plan, currency.value, interval.value) / (interval.value === 'year' ? 12 : 1)), currency.value, locale.value),
 })))
-const cycleLabel = computed(() => (interval.value === 'year' ? 'anual' : 'mensal'))
-const paymentNote = computed(() => currency.value === 'BRL'
-  ? `Cobrança ${cycleLabel.value} em reais, no cartão, pelo Mercado Pago. Cancele quando quiser.`
-  : `Cobrança ${cycleLabel.value} em ${currency.value === 'EUR' ? 'euros' : 'dólares'}, no cartão internacional, pelo Stripe. Cancele quando quiser.`)
+const cycleLabel = computed(() => t(interval.value === 'year' ? 'marketing.home.plans.cycle.year' : 'marketing.home.plans.cycle.month'))
+const paymentNote = computed(() => t(
+  currency.value === 'BRL'
+    ? 'marketing.home.plans.payment.brl'
+    : currency.value === 'EUR' ? 'marketing.home.plans.payment.eur' : 'marketing.home.plans.payment.usd',
+  { cycle: cycleLabel.value },
+))
+const addonMailto = computed(() => `mailto:cloudseller@icloud.com?subject=${encodeURIComponent(t('marketing.home.addon.mailSubject'))}`)
 </script>
 
 <template>
@@ -36,35 +42,35 @@ const paymentNote = computed(() => currency.value === 'BRL'
 
     <section class="hero page-wrap">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="status-dot" /> SEUS ARQUIVOS, EM UM SÓ LUGAR</div>
-        <h1>Seus arquivos,<br /><span>sempre à mão.</span></h1>
+        <div class="eyebrow"><span class="status-dot" /> {{ t('marketing.home.hero.eyebrow') }}</div>
+        <h1>{{ t('marketing.home.hero.title1') }}<br /><span>{{ t('marketing.home.hero.title2') }}</span></h1>
         <p class="hero-description">
-          Guarde fotos, documentos e projetos com segurança — e acesse tudo de onde estiver.
+          {{ t('marketing.home.hero.description') }}
         </p>
         <div class="hero-actions">
           <a class="button button-primary" href="#planos">
-            Encontrar meu plano
+            {{ t('marketing.home.hero.cta') }}
             <IconSymbol name="arrow-right" />
           </a>
-          <a class="text-link" href="#beneficios">Conheça a nuvem <IconSymbol name="arrow-down" /></a>
+          <a class="text-link" href="#beneficios">{{ t('marketing.home.hero.learn') }} <IconSymbol name="arrow-down" /></a>
         </div>
         <div class="social-proof">
           <div class="avatar-stack" aria-hidden="true">
             <span>MA</span><span>LC</span><span>JP</span><span>+</span>
           </div>
-          <p><strong>Simples de usar.</strong><br />Feita para acompanhar você.</p>
+          <p><strong>{{ t('marketing.home.hero.proofStrong') }}</strong><br />{{ t('marketing.home.hero.proofText') }}</p>
         </div>
       </div>
 
-      <div class="hero-art" aria-label="Ilustração de arquivos guardados na nuvem">
+      <div class="hero-art" :aria-label="t('marketing.home.art.aria')">
         <div class="orbit orbit-one" />
         <div class="orbit orbit-two" />
         <div class="floating-card file-card">
           <span class="file-icon photo-icon">
             <IconSymbol name="photo" />
           </span>
-          <span><strong>Momentos.jpg</strong><small>4,8 MB · agora</small></span>
-          <span class="check-mark" aria-label="Sincronizado"><IconSymbol name="check" /></span>
+          <span><strong>{{ t('marketing.home.art.fileName') }}</strong><small>{{ t('marketing.home.art.fileMeta') }}</small></span>
+          <span class="check-mark" :aria-label="t('marketing.home.art.synced')"><IconSymbol name="check" /></span>
         </div>
         <div class="cloud-illustration">
           <div class="cloud-shadow" />
@@ -81,42 +87,42 @@ const paymentNote = computed(() => currency.value === 'BRL'
         </div>
         <div class="floating-card storage-card">
           <span class="storage-symbol"><IconSymbol name="cloud-check" /></span>
-          <span><strong>Tudo sincronizado</strong><small>Seus arquivos estão seguros</small></span>
+          <span><strong>{{ t('marketing.home.art.storageTitle') }}</strong><small>{{ t('marketing.home.art.storageText') }}</small></span>
           <span class="online-dot" />
         </div>
-        <div class="art-caption"><span class="caption-line" /> Acesse de onde estiver</div>
+        <div class="art-caption"><span class="caption-line" /> {{ t('marketing.home.art.caption') }}</div>
       </div>
     </section>
 
     <section id="beneficios" class="benefits page-wrap">
       <div class="section-heading">
-        <span class="eyebrow">DO SEU JEITO</span>
-        <h2>Armazenar pode ser <span>simples.</span></h2>
+        <span class="eyebrow">{{ t('marketing.home.benefits.eyebrow') }}</span>
+        <h2>{{ t('marketing.home.benefits.title1') }} <span>{{ t('marketing.home.benefits.title2') }}</span></h2>
       </div>
       <div class="benefit-grid">
         <article class="benefit-item">
           <span class="benefit-icon violet-icon"><IconSymbol name="laptop" /></span>
-          <h3>Acesse em qualquer lugar</h3>
-          <p>Seus arquivos sempre à mão, no celular ou no computador.</p>
+          <h3>{{ t('marketing.home.benefits.access.title') }}</h3>
+          <p>{{ t('marketing.home.benefits.access.text') }}</p>
         </article>
         <article id="seguranca" class="benefit-item">
           <span class="benefit-icon blue-icon"><IconSymbol name="shield" /></span>
-          <h3>Privacidade em primeiro lugar</h3>
-          <p>Seus arquivos são seus. Guarde tudo com tranquilidade.</p>
+          <h3>{{ t('marketing.home.benefits.privacy.title') }}</h3>
+          <p>{{ t('marketing.home.benefits.privacy.text') }}</p>
         </article>
         <article class="benefit-item">
           <span class="benefit-icon peach-icon"><IconSymbol name="hard-drive" /></span>
-          <h3>Mais espaço para viver</h3>
-          <p>Libere espaço nos seus dispositivos sem apagar suas memórias.</p>
+          <h3>{{ t('marketing.home.benefits.space.title') }}</h3>
+          <p>{{ t('marketing.home.benefits.space.text') }}</p>
         </article>
       </div>
     </section>
 
     <section class="steps-section page-wrap">
       <div class="section-heading">
-        <span class="eyebrow">COMECE COM TRANQUILIDADE</span>
-        <h2>Três passos até seus arquivos.</h2>
-        <p>Do cadastro ao primeiro envio, você acompanha cada etapa.</p>
+        <span class="eyebrow">{{ t('marketing.home.steps.eyebrow') }}</span>
+        <h2>{{ t('marketing.home.steps.title') }}</h2>
+        <p>{{ t('marketing.home.steps.subtitle') }}</p>
       </div>
       <div class="steps-grid">
         <article class="info-card step-card">
@@ -124,44 +130,44 @@ const paymentNote = computed(() => currency.value === 'BRL'
             <span class="step-number">01</span>
             <span class="info-card-icon"><IconSymbol name="share" /></span>
           </div>
-          <h3>Crie sua conta</h3>
-          <p>Cadastre seu e-mail e confirme o código enviado para começar.</p>
+          <h3>{{ t('marketing.home.steps.one.title') }}</h3>
+          <p>{{ t('marketing.home.steps.one.text') }}</p>
         </article>
         <article class="info-card step-card">
           <div class="step-card-top">
             <span class="step-number">02</span>
             <span class="info-card-icon"><IconSymbol name="hard-drive" /></span>
           </div>
-          <h3>Escolha seu espaço</h3>
-          <p>Selecione a capacidade que acompanha sua rotina e comece a guardar seus arquivos.</p>
+          <h3>{{ t('marketing.home.steps.two.title') }}</h3>
+          <p>{{ t('marketing.home.steps.two.text') }}</p>
         </article>
         <article class="info-card step-card">
           <div class="step-card-top">
             <span class="step-number">03</span>
             <span class="info-card-icon"><IconSymbol name="cloud-upload" /></span>
           </div>
-          <h3>Organize seus arquivos</h3>
-          <p>Envie arquivos, crie pastas e baixe o que precisar pelo painel.</p>
+          <h3>{{ t('marketing.home.steps.three.title') }}</h3>
+          <p>{{ t('marketing.home.steps.three.text') }}</p>
         </article>
       </div>
       <NuxtLink class="text-link steps-link" to="/como-funciona">
-        Veja todos os detalhes <IconSymbol name="arrow-right" />
+        {{ t('marketing.home.steps.link') }} <IconSymbol name="arrow-right" />
       </NuxtLink>
     </section>
 
     <section id="planos" class="plans-section">
       <div class="page-wrap">
         <div class="section-heading plans-heading">
-          <span class="eyebrow">PLANOS PARA VOCÊ</span>
-          <h2>Escolha seu espaço.</h2>
-          <p>Sem complicação. Encontre o tamanho certo para sua vida.</p>
+          <span class="eyebrow">{{ t('marketing.home.plans.eyebrow') }}</span>
+          <h2>{{ t('marketing.home.plans.title') }}</h2>
+          <p>{{ t('marketing.home.plans.subtitle') }}</p>
         </div>
         <div class="pricing-controls">
-          <div class="currency-switch" role="group" aria-label="Ciclo de cobrança">
-            <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'month' }" :aria-pressed="interval === 'month'" @click="setBillingInterval('month')">Mensal</button>
-            <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'year' }" :aria-pressed="interval === 'year'" @click="setBillingInterval('year')">Anual · 2 meses grátis</button>
+          <div class="currency-switch" role="group" :aria-label="t('marketing.home.plans.cycleLabel')">
+            <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'month' }" :aria-pressed="interval === 'month'" @click="setBillingInterval('month')">{{ t('marketing.home.plans.monthly') }}</button>
+            <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'year' }" :aria-pressed="interval === 'year'" @click="setBillingInterval('year')">{{ t('marketing.home.plans.yearly') }}</button>
           </div>
-          <div class="currency-switch" role="group" aria-label="Moeda">
+          <div class="currency-switch" role="group" :aria-label="t('marketing.home.plans.currencyLabel')">
             <button
               v-for="option in availableCurrencies"
               :key="option"
@@ -171,7 +177,7 @@ const paymentNote = computed(() => currency.value === 'BRL'
               :aria-pressed="currency === option"
               @click="setCurrency(option)"
             >
-              {{ option }}
+              {{ t(`marketing.home.plans.currency.${option}`) }}
             </button>
           </div>
         </div>
@@ -182,16 +188,16 @@ const paymentNote = computed(() => currency.value === 'BRL'
             class="plan-card"
             :class="{ 'plan-featured': plan.featured }"
           >
-            <span v-if="plan.featured" class="popular-label">MAIS ESCOLHIDO</span>
+            <span v-if="plan.featured" class="popular-label">{{ t('marketing.home.plans.popular') }}</span>
             <h3>{{ plan.name }}</h3>
             <p class="plan-description">{{ plan.description }}</p>
-            <p class="plan-price">{{ plan.price }}<small>{{ interval === 'year' ? '/ano' : '/mês' }}</small></p>
-            <p v-if="interval === 'year'" class="plan-alt-price">equivale a {{ plan.perMonth }}/mês</p>
-            <div class="plan-storage"><IconSymbol name="cloud-upload" /> {{ plan.storage }} de armazenamento</div>
+            <p class="plan-price">{{ plan.price }}<small>{{ t(interval === 'year' ? 'marketing.home.plans.perYear' : 'marketing.home.plans.perMonth') }}</small></p>
+            <p v-if="interval === 'year'" class="plan-alt-price">{{ t('marketing.home.plans.equivalent', { price: plan.perMonth }) }}</p>
+            <div class="plan-storage"><IconSymbol name="cloud-upload" /> {{ t('marketing.home.plans.storage', { storage: plan.storage }) }}</div>
             <NuxtLink class="button" :class="plan.featured ? 'button-primary' : 'button-plan'" to="/register">
-              Criar conta <IconSymbol name="arrow-right" />
+              {{ t('marketing.home.plans.cta') }} <IconSymbol name="arrow-right" />
             </NuxtLink>
-            <p class="plan-note">Plano de armazenamento</p>
+            <p class="plan-note">{{ t('marketing.home.plans.note') }}</p>
           </article>
         </div>
         <aside class="backup-addon" aria-labelledby="backup-addon-title">
@@ -199,37 +205,37 @@ const paymentNote = computed(() => currency.value === 'BRL'
             <IconSymbol name="cloud-check" />
           </div>
           <div class="backup-addon-copy">
-            <span class="eyebrow">ADICIONAL OPCIONAL</span>
-            <h3 id="backup-addon-title">Backup automático</h3>
+            <span class="eyebrow">{{ t('marketing.home.addon.eyebrow') }}</span>
+            <h3 id="backup-addon-title">{{ t('marketing.home.addon.title') }}</h3>
             <p>
-              Uma camada extra de proteção, com cópias programadas dos seus arquivos
-              e opção de recuperação quando precisar.
+              {{ t('marketing.home.addon.text') }}
             </p>
             <div class="backup-addon-benefits">
-              <span><IconSymbol name="clock" /> Cópias programadas</span>
-              <span><IconSymbol name="shield" /> Proteção adicional</span>
+              <span><IconSymbol name="clock" /> {{ t('marketing.home.addon.scheduled') }}</span>
+              <span><IconSymbol name="shield" /> {{ t('marketing.home.addon.protection') }}</span>
             </div>
           </div>
           <div class="backup-addon-action">
-            <span>Disponibilidade e condições sob consulta</span>
+            <span>{{ t('marketing.home.addon.availability') }}</span>
             <a
               class="button button-addon"
-              href="mailto:cloudseller@icloud.com?subject=Interesse%20em%20backup%20autom%C3%A1tico"
+              :href="addonMailto"
             >
-              Tenho interesse <IconSymbol name="arrow-right" />
+              {{ t('marketing.home.addon.cta') }} <IconSymbol name="arrow-right" />
             </a>
           </div>
         </aside>
-        <p class="plans-footnote">{{ paymentNote }} As capacidades usam unidades decimais (1 GB = 1.000 MB).</p>
+        <p class="plans-footnote">{{ paymentNote }} {{ t('marketing.home.plans.units') }}</p>
+        <p v-if="currency === 'EUR'" class="plans-footnote">{{ t('common.taxNoteEur') }}</p>
       </div>
     </section>
 
     <section class="closing page-wrap">
       <div>
-        <span class="eyebrow">SEU PRÓXIMO PASSO</span>
-        <h2>Seus arquivos merecem<br />um lugar especial.</h2>
+        <span class="eyebrow">{{ t('marketing.home.closing.eyebrow') }}</span>
+        <h2>{{ t('marketing.home.closing.title1') }}<br />{{ t('marketing.home.closing.title2') }}</h2>
       </div>
-      <a class="button button-light" href="#planos">Ver planos <IconSymbol name="arrow-right" /></a>
+      <a class="button button-light" href="#planos">{{ t('marketing.home.closing.cta') }} <IconSymbol name="arrow-right" /></a>
     </section>
 
     <SiteFooter />

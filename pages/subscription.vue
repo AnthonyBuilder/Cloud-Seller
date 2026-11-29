@@ -2,7 +2,8 @@
 import { getAuthError } from '~/utils/auth-errors'
 import { clearStoredSession, isUnauthorizedError } from '~/utils/session'
 
-useHead({ title: 'Escolha seu armazenamento - Cloud Seller' })
+const { t, locale } = useT()
+useHead({ title: () => t('billing.title.subscription') })
 
 const route = useRoute()
 
@@ -23,6 +24,7 @@ type Subscription = {
   priceBrl: number
   priceEur: number
   billingInterval?: 'month' | 'year'
+  currency?: 'BRL' | 'USD' | 'EUR'
   paymentProvider?: 'stripe' | 'mercadopago'
   status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
   trialEndsAt?: number
@@ -60,7 +62,7 @@ function formatSize(bytes: number) {
 
 function formatTrialEnd(timestamp?: number) {
   if (!timestamp) return ''
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale.value, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -70,27 +72,68 @@ function formatTrialEnd(timestamp?: number) {
 
 const { currency, setCurrency, available: availableCurrencies } = useCurrency()
 const { interval, setInterval: setBillingInterval } = useBillingInterval()
-const intervalSuffix = computed(() => (interval.value === 'year' ? '/ano' : '/mês'))
+const intervalSuffix = computed(() => (interval.value === 'year' ? t('billing.interval.perYear') : t('billing.interval.perMonth')))
+
+function planName(plan: { id: string; name: string }) {
+  const key = `billing.plan.${plan.id}`
+  const label = t(key)
+  return label === key ? plan.name : label
+}
+
+function currencyName(option: 'BRL' | 'USD' | 'EUR') {
+  return t(`billing.currency.${option}`)
+}
 
 function formatPrice(plan: { priceBrl: number; priceUsd: number; priceEur: number }) {
   const monthly = currency.value === 'BRL' ? plan.priceBrl : currency.value === 'EUR' ? plan.priceEur : plan.priceUsd
   const cents = Math.round(monthly * 100) * (interval.value === 'year' ? ANNUAL_MONTHS_CHARGED : 1)
-  return formatMoney(cents, currency.value)
+  return formatMoney(cents, currency.value, locale.value)
 }
 
-// Preço que o assinante paga de fato (mesma moeda do provedor e ciclo contratado).
-function formatSubscribed(current: { priceBrl: number; priceUsd: number; billingInterval?: 'month' | 'year' }) {
-  const amount = current.priceBrl !== undefined && subscription.value?.paymentProvider === 'mercadopago' ? current.priceBrl : current.priceUsd
+// Moeda que o assinante paga de fato (gravada no checkout; fallback: moeda do provedor).
+const subscribedCurrency = computed<'BRL' | 'USD' | 'EUR'>(() => {
+  const current = subscription.value
+  return current?.currency || currencyForProvider(current?.paymentProvider || 'stripe')
+})
+
+// Preço que o assinante paga de fato (mesma moeda e ciclo contratado).
+function formatSubscribed(current: { priceBrl: number; priceUsd: number; priceEur: number; billingInterval?: 'month' | 'year' }) {
+  const code = subscribedCurrency.value
+  const amount = code === 'BRL' ? current.priceBrl : code === 'EUR' ? current.priceEur : current.priceUsd
   const cents = Math.round(amount * 100) * (current.billingInterval === 'year' ? ANNUAL_MONTHS_CHARGED : 1)
-  return `${formatMoney(cents, subscription.value?.paymentProvider === 'mercadopago' ? 'BRL' : 'USD')}${current.billingInterval === 'year' ? '/ano' : '/mês'}`
+  return `${formatMoney(cents, code, locale.value)}${current.billingInterval === 'year' ? t('billing.interval.perYear') : t('billing.interval.perMonth')}`
 }
 
 const paymentNote = computed(() => {
-  const cycle = interval.value === 'year' ? 'anual' : 'mensal'
-  return currency.value === 'BRL'
-    ? `Cobrança ${cycle} em reais, no cartão, pelo Mercado Pago.`
-    : `Cobrança ${cycle} em ${currency.value === 'EUR' ? 'euros' : 'dólares'}, no cartão internacional, pelo Stripe.`
+  const cycle = t(interval.value === 'year' ? 'billing.cycle.year' : 'billing.cycle.month')
+  const key = currency.value === 'BRL' ? 'billing.note.brl' : currency.value === 'EUR' ? 'billing.note.eur' : 'billing.note.usd'
+  return t(key, { cycle })
 })
+
+const showPricingControls = computed(() => !loading.value && (!subscription.value || canChoosePaidPlan.value))
+
+function statusLabel(status: Subscription['status']) {
+  const key = ['active', 'trial', 'expired', 'past_due', 'canceled'].includes(status) ? status : 'pending'
+  return t(`billing.sub.status.${key}`)
+}
+
+function statusMessage(current: Subscription) {
+  const stripe = current.paymentProvider !== 'mercadopago'
+  switch (current.status) {
+    case 'active':
+      return t('billing.sub.msg.active', { provider: stripe ? 'Stripe' : 'Mercado Pago' })
+    case 'trial':
+      return t('billing.sub.msg.trial', { date: formatTrialEnd(current.trialEndsAt) })
+    case 'expired':
+      return t('billing.sub.msg.expired')
+    case 'past_due':
+      return t(stripe ? 'billing.sub.msg.pastDueStripe' : 'billing.sub.msg.pastDueMp')
+    case 'canceled':
+      return t('billing.sub.msg.canceled')
+    default:
+      return t('billing.sub.msg.pending')
+  }
+}
 
 function showError(caught: unknown, fallback: string) {
   error.value = getAuthError(caught, fallback).message
@@ -124,9 +167,9 @@ async function loadSubscription() {
 
 onMounted(async () => {
   if (route.query.checkout === 'success') {
-    notice.value = 'Pagamento concluído. Validando sua assinatura...'
+    notice.value = t('billing.sub.checkoutSuccess')
   } else if (route.query.checkout === 'cancelled') {
-    notice.value = 'O pagamento foi cancelado. Nenhuma cobrança foi concluída.'
+    notice.value = t('billing.sub.checkoutCancelled')
   }
 
   if (!localStorage.getItem('cloud-seller-id-token')) {
@@ -142,8 +185,8 @@ onMounted(async () => {
         await loadSubscription()
       }
       notice.value = subscription.value?.status === 'active'
-        ? 'Pagamento confirmado. Seu armazenamento está liberado.'
-        : 'Pagamento recebido. A confirmação ainda está sendo processada; atualize o status em instantes.'
+        ? t('billing.sub.paymentConfirmed')
+        : t('billing.sub.paymentProcessing')
     }
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
@@ -151,7 +194,7 @@ onMounted(async () => {
       await navigateTo('/login?reauth=1')
       return
     }
-    showError(caught, 'Não foi possível carregar os planos. Tente novamente.')
+    showError(caught, t('billing.sub.errLoad'))
   } finally {
     loading.value = false
   }
@@ -172,14 +215,14 @@ async function startFreeTrial() {
       headers: authHeaders(),
     })
     await loadSubscription()
-    notice.value = 'Seu plano gratuito de 100 GB está ativo por 24 horas. Não haverá cobrança automática.'
+    notice.value = t('billing.sub.trialActive')
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
       await navigateTo('/login?reauth=1')
       return
     }
-    showError(caught, 'Não foi possível ativar o período gratuito.')
+    showError(caught, t('billing.sub.errTrial'))
   } finally {
     startingTrial.value = false
   }
@@ -200,14 +243,14 @@ async function openBillingPortal() {
       await navigateTo('/login?reauth=1')
       return
     }
-    showError(caught, 'Não foi possível abrir o gerenciamento da assinatura.')
+    showError(caught, t('billing.sub.errPortal'))
   } finally {
     openingPortal.value = false
   }
 }
 
 async function cancelMercadoPagoSubscription() {
-  if (!window.confirm('Deseja cancelar sua assinatura recorrente do Mercado Pago?')) return
+  if (!window.confirm(t('billing.sub.confirmCancelMp'))) return
   error.value = ''
   cancellingSubscription.value = true
   try {
@@ -216,14 +259,14 @@ async function cancelMercadoPagoSubscription() {
       headers: authHeaders(),
     })
     await loadSubscription()
-    notice.value = 'Assinatura do Mercado Pago cancelada.'
+    notice.value = t('billing.sub.cancelledMp')
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
       await navigateTo('/login?reauth=1')
       return
     }
-    showError(caught, 'Não foi possível cancelar a assinatura do Mercado Pago.')
+    showError(caught, t('billing.sub.errCancelMp'))
   } finally {
     cancellingSubscription.value = false
   }
@@ -240,7 +283,7 @@ async function refreshPaymentStatus() {
       await navigateTo('/login?reauth=1')
       return
     }
-    showError(caught, 'Não foi possível atualizar o status do pagamento.')
+    showError(caught, t('billing.sub.errRefresh'))
   } finally {
     refreshing.value = false
   }
@@ -253,25 +296,26 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="subscription-page">
+    <LocaleSwitcher class="locale-switcher-floating" />
     <ThemeToggle class="theme-toggle-floating" />
     <section class="subscription-content">
-      <NuxtLink class="brand auth-brand" to="/" aria-label="Cloud Seller, início">
+      <NuxtLink class="brand auth-brand" to="/" :aria-label="t('billing.brand.aria')">
         <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
         <span>cloud seller<span class="brand-dot">.</span></span>
       </NuxtLink>
 
       <header class="subscription-heading">
-        <span class="eyebrow">SEU ARMAZENAMENTO</span>
-        <h1>Escolha o espaço da sua nuvem</h1>
-        <p>Selecione uma capacidade para ativar seu armazenamento.</p>
+        <span class="eyebrow">{{ t('billing.sub.eyebrow') }}</span>
+        <h1>{{ t('billing.sub.heading') }}</h1>
+        <p>{{ t('billing.sub.lead') }}</p>
       </header>
 
-      <div v-if="!loading && (!subscription || canChoosePaidPlan)" class="pricing-controls">
-        <div class="currency-switch" role="group" aria-label="Ciclo de cobrança">
-          <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'month' }" :aria-pressed="interval === 'month'" @click="setBillingInterval('month')">Mensal</button>
-          <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'year' }" :aria-pressed="interval === 'year'" @click="setBillingInterval('year')">Anual · 2 meses grátis</button>
+      <div v-if="showPricingControls" class="pricing-controls">
+        <div class="currency-switch" role="group" :aria-label="t('billing.interval.group')">
+          <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'month' }" :aria-pressed="interval === 'month'" @click="setBillingInterval('month')">{{ t('billing.interval.month') }}</button>
+          <button type="button" class="currency-switch-option" :class="{ 'is-active': interval === 'year' }" :aria-pressed="interval === 'year'" @click="setBillingInterval('year')">{{ t('billing.interval.yearPromo') }}</button>
         </div>
-        <div class="currency-switch" role="group" aria-label="Moeda">
+        <div class="currency-switch" role="group" :aria-label="t('billing.currency.group')">
           <button
             v-for="option in availableCurrencies"
             :key="option"
@@ -279,6 +323,8 @@ onBeforeUnmount(() => {
             class="currency-switch-option"
             :class="{ 'is-active': currency === option }"
             :aria-pressed="currency === option"
+            :title="currencyName(option)"
+            :aria-label="`${option} - ${currencyName(option)}`"
             @click="setCurrency(option)"
           >
             {{ option }}
@@ -286,9 +332,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <p v-if="showPricingControls && currency === 'EUR'" class="plans-footnote subscription-tax-note">{{ t('common.taxNoteEur') }}</p>
+
       <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
-      <p v-if="loading" class="subscription-loading">Carregando seu armazenamento...</p>
+      <p v-if="loading" class="subscription-loading">{{ t('billing.sub.loading') }}</p>
 
       <template v-else-if="subscription">
         <div
@@ -298,39 +346,27 @@ onBeforeUnmount(() => {
           <div class="subscription-current-column">
             <article class="subscription-status-card">
               <div>
-                <span>{{ subscription.status === 'trial' || subscription.status === 'expired' ? 'Plano gratuito' : 'Plano atual' }}</span>
-                <strong>{{ subscription.name }} · {{ subscription.storage }}</strong>
+                <span>{{ subscription.status === 'trial' || subscription.status === 'expired' ? t('billing.sub.freePlan') : t('billing.sub.currentPlan') }}</span>
+                <strong>{{ planName({ id: subscription.planId, name: subscription.name }) }} · {{ subscription.storage }}</strong>
                 <small v-if="subscription.status === 'trial'">
-                  Grátis por 24 horas · {{ formatSize(usedBytes) }} utilizados
+                  {{ t('billing.sub.trialLine', { size: formatSize(usedBytes) }) }}
                 </small>
                 <small v-else-if="subscription.status === 'expired'">
-                  Período gratuito encerrado · {{ formatSize(usedBytes) }} utilizados
-                </small>
-                <small v-else-if="subscription.paymentProvider === 'mercadopago'">
-                  {{ formatSubscribed(subscription) }} · {{ formatSize(usedBytes) }} utilizados
+                  {{ t('billing.sub.expiredLine', { size: formatSize(usedBytes) }) }}
                 </small>
                 <small v-else>
-                  {{ formatSubscribed(subscription) }} · {{ formatSize(usedBytes) }} utilizados
+                  {{ t('billing.sub.paidLine', { price: formatSubscribed(subscription), size: formatSize(usedBytes) }) }}
                 </small>
               </div>
               <span class="subscription-status" :class="`status-${subscription.status}`">
-                {{ subscription.status === 'active' ? 'Ativo' : subscription.status === 'trial' ? 'Teste grátis ativo' : subscription.status === 'expired' ? 'Teste encerrado' : subscription.status === 'past_due' ? 'Pagamento atrasado' : subscription.status === 'canceled' ? 'Cancelado' : 'Pagamento pendente' }}
+                {{ statusLabel(subscription.status) }}
               </span>
             </article>
             <p class="subscription-payment-note">
-              {{ subscription.status === 'active'
-                ? `Sua assinatura recorrente pelo ${subscription.paymentProvider === 'mercadopago' ? 'Mercado Pago' : 'Stripe'} está ativa e seus arquivos permanecem disponíveis.`
-                : subscription.status === 'trial'
-                  ? `Teste grátis de 100 GB até ${formatTrialEnd(subscription.trialEndsAt)}. Sem cobrança automática; depois, seus arquivos continuam acessíveis para visualização e download.`
-                  : subscription.status === 'expired'
-                    ? 'Seu período gratuito terminou. Você ainda pode visualizar e baixar seus arquivos; escolha um plano pago para enviar novos arquivos.'
-                : subscription.status === 'past_due'
-                  ? subscription.paymentProvider === 'mercadopago'
-                    ? 'A cobrança do Mercado Pago precisa de atenção. Cancele a assinatura antes de escolher um novo meio de pagamento.'
-                    : 'Atualize o pagamento no portal seguro do Stripe para manter sua assinatura.'
-                  : subscription.status === 'canceled'
-                    ? 'Seu plano foi cancelado. Você pode reativá-lo escolhendo um plano e concluindo o pagamento.'
-                    : 'Conclua o pagamento no Stripe para liberar os envios.' }}
+              {{ statusMessage(subscription) }}
+            </p>
+            <p v-if="subscription.status !== 'trial' && subscription.status !== 'expired' && subscribedCurrency === 'EUR'" class="subscription-payment-note subscription-tax-note">
+              {{ t('common.taxNoteEur') }}
             </p>
             <div class="subscription-actions">
               <NuxtLink
@@ -338,7 +374,7 @@ onBeforeUnmount(() => {
                 class="button button-primary subscription-dashboard-link"
                 to="/dashboard"
               >
-                Acessar meus arquivos <IconSymbol name="arrow-right" />
+                {{ t('billing.sub.accessFiles') }} <IconSymbol name="arrow-right" />
               </NuxtLink>
               <button
                 v-if="(subscription.status === 'active' || subscription.status === 'past_due') && subscription.paymentProvider !== 'mercadopago'"
@@ -347,7 +383,7 @@ onBeforeUnmount(() => {
                 :disabled="openingPortal"
                 @click="openBillingPortal"
               >
-                {{ openingPortal ? 'Abrindo Stripe...' : subscription.status === 'past_due' ? 'Atualizar pagamento' : 'Gerenciar assinatura' }}
+                {{ openingPortal ? t('billing.sub.openingStripe') : subscription.status === 'past_due' ? t('billing.sub.updatePayment') : t('billing.sub.manage') }}
                 <IconSymbol name="credit-card" />
               </button>
               <button
@@ -357,7 +393,7 @@ onBeforeUnmount(() => {
                 :disabled="cancellingSubscription"
                 @click="cancelMercadoPagoSubscription"
               >
-                {{ cancellingSubscription ? 'Cancelando...' : 'Cancelar assinatura' }}
+                {{ cancellingSubscription ? t('billing.sub.cancelling') : t('billing.sub.cancel') }}
                 <IconSymbol name="close" />
               </button>
               <NuxtLink
@@ -365,21 +401,21 @@ onBeforeUnmount(() => {
                 class="button button-primary subscription-dashboard-link"
                 :to="{ path: '/payment', query: { plan: subscription.planId } }"
               >
-                Continuar pagamento <IconSymbol name="credit-card" />
+                {{ t('billing.sub.continuePayment') }} <IconSymbol name="credit-card" />
               </NuxtLink>
               <NuxtLink
                 v-else-if="subscription.status === 'trial' || subscription.status === 'expired'"
                 class="button button-primary subscription-dashboard-link"
                 :to="{ path: '/payment', query: { plan: subscription.planId } }"
               >
-                Assinar {{ subscription.storage }} <IconSymbol name="credit-card" />
+                {{ t('billing.sub.subscribeStorage', { storage: subscription.storage }) }} <IconSymbol name="credit-card" />
               </NuxtLink>
               <NuxtLink
                 v-else
                 class="button button-primary subscription-dashboard-link"
                 :to="{ path: '/payment', query: { plan: subscription.planId } }"
               >
-                Reativar plano <IconSymbol name="credit-card" />
+                {{ t('billing.sub.reactivate') }} <IconSymbol name="credit-card" />
               </NuxtLink>
               <button
                 v-if="subscription.status === 'incomplete' || subscription.status === 'past_due' || subscription.status === 'canceled'"
@@ -389,7 +425,7 @@ onBeforeUnmount(() => {
                 @click="refreshPaymentStatus"
               >
                 <IconSymbol name="refresh" />
-                {{ refreshing ? 'Atualizando...' : 'Atualizar status do pagamento' }}
+                {{ refreshing ? t('billing.sub.refreshing') : t('billing.sub.refreshStatus') }}
               </button>
             </div>
           </div>
@@ -399,9 +435,9 @@ onBeforeUnmount(() => {
             class="other-plans-section"
           >
             <header class="other-plans-heading">
-              <span class="eyebrow">{{ subscription.status === 'trial' || subscription.status === 'expired' ? 'PLANOS PAGOS' : 'OUTRAS OPÇÕES' }}</span>
-              <h2>{{ subscription.status === 'trial' ? 'Escolha quando quiser' : subscription.status === 'expired' ? 'Retome seus envios' : 'Outros planos' }}</h2>
-              <p>{{ subscription.status === 'trial' ? 'O teste termina sem cobrança automática.' : subscription.status === 'expired' ? 'Escolha um plano para voltar a enviar arquivos.' : 'Encontre o espaço ideal para você.' }}</p>
+              <span class="eyebrow">{{ subscription.status === 'trial' || subscription.status === 'expired' ? t('billing.sub.paidEyebrow') : t('billing.sub.otherEyebrow') }}</span>
+              <h2>{{ subscription.status === 'trial' ? t('billing.sub.laterHeading') : subscription.status === 'expired' ? t('billing.sub.resumeHeading') : t('billing.sub.otherHeading') }}</h2>
+              <p>{{ subscription.status === 'trial' ? t('billing.sub.laterLead') : subscription.status === 'expired' ? t('billing.sub.resumeLead') : t('billing.sub.otherLead') }}</p>
             </header>
             <div class="subscription-plan-grid">
               <article v-if="canStartTrial" class="plan-card subscription-plan plan-alternative free-trial-option">
@@ -410,18 +446,18 @@ onBeforeUnmount(() => {
                     <IconSymbol name="clock" />
                   </span>
                   <div>
-                    <h2>Teste grátis</h2>
-                    <span>100 GB por 24 horas</span>
+                    <h2>{{ t('billing.sub.trialCardTitle') }}</h2>
+                    <span>{{ t('billing.sub.trialCardSub') }}</span>
                   </div>
                 </div>
-                <p class="plan-price free-trial-option-price">Grátis</p>
+                <p class="plan-price free-trial-option-price">{{ t('billing.sub.free') }}</p>
                 <button
                   class="button button-primary"
                   type="button"
                   :disabled="startingTrial || Boolean(selecting)"
                   @click="startFreeTrial"
                 >
-                  {{ startingTrial ? 'Ativando...' : 'Ativar teste grátis' }}
+                  {{ startingTrial ? t('billing.sub.activating') : t('billing.sub.activateTrial') }}
                 </button>
               </article>
               <article
@@ -434,8 +470,8 @@ onBeforeUnmount(() => {
                     <IconSymbol name="hard-drive" />
                   </span>
                   <div>
-                    <h2>{{ plan.name }}</h2>
-                    <span>{{ plan.storage }} de armazenamento</span>
+                    <h2>{{ planName(plan) }}</h2>
+                    <span>{{ t('billing.sub.storageOf', { storage: plan.storage }) }}</span>
                   </div>
                 </div>
                 <p class="plan-price">{{ formatPrice(plan) }}<small>{{ intervalSuffix }}</small></p>
@@ -445,7 +481,7 @@ onBeforeUnmount(() => {
                   :disabled="Boolean(selecting) || startingTrial"
                   @click="choosePlan(plan)"
                 >
-                  {{ selecting === plan.id ? 'Continuando...' : 'Escolher plano' }}
+                  {{ selecting === plan.id ? t('billing.sub.continuing') : t('billing.sub.choosePlan') }}
                   <IconSymbol v-if="selecting !== plan.id" name="arrow-right" />
                 </button>
               </article>
@@ -456,15 +492,15 @@ onBeforeUnmount(() => {
 
       <div v-else-if="!loading" class="subscription-plan-grid subscription-chooser-grid">
         <article v-if="canStartTrial" class="plan-card subscription-plan free-trial-card">
-          <span class="free-trial-badge">24 HORAS GRÁTIS</span>
+          <span class="free-trial-badge">{{ t('billing.sub.trialBadge') }}</span>
           <div class="free-trial-heading">
             <span class="free-trial-icon"><IconSymbol name="clock" /></span>
-            <h2>Plano gratuito</h2>
+            <h2>{{ t('billing.sub.freePlanTitle') }}</h2>
           </div>
-          <p class="plan-price free-trial-price">Grátis<small>por 1 dia</small></p>
-          <div class="plan-storage"><IconSymbol name="hard-drive" /> 100 GB durante o teste</div>
+          <p class="plan-price free-trial-price">{{ t('billing.sub.free') }}<small>{{ t('billing.sub.forOneDay') }}</small></p>
+          <div class="plan-storage"><IconSymbol name="hard-drive" /> {{ t('billing.sub.duringTrial') }}</div>
           <p class="free-trial-description">
-            Sem cartão ou cobrança automática. Depois, seus arquivos ficam disponíveis para leitura e download.
+            {{ t('billing.sub.trialDescription') }}
           </p>
           <button
             class="button button-primary"
@@ -472,7 +508,7 @@ onBeforeUnmount(() => {
             :disabled="startingTrial || Boolean(selecting)"
             @click="startFreeTrial"
           >
-            {{ startingTrial ? 'Ativando...' : 'Ativar teste grátis' }}
+            {{ startingTrial ? t('billing.sub.activating') : t('billing.sub.activateTrial') }}
           </button>
         </article>
         <article
@@ -481,11 +517,11 @@ onBeforeUnmount(() => {
           class="plan-card subscription-plan"
           :class="{ 'plan-featured': plan.id === 'pro' }"
         >
-          <span v-if="plan.id === 'pro'" class="popular-label">MAIS ESCOLHIDO</span>
-          <h2>{{ plan.name }}</h2>
+          <span v-if="plan.id === 'pro'" class="popular-label">{{ t('billing.sub.popular') }}</span>
+          <h2>{{ planName(plan) }}</h2>
           <p class="plan-price">{{ formatPrice(plan) }}<small>{{ intervalSuffix }}</small></p>
-          <div class="plan-storage"><IconSymbol name="cloud-upload" /> {{ plan.storage }} de armazenamento</div>
-          <p class="subscription-used">Arquivos atuais: {{ formatSize(usedBytes) }}</p>
+          <div class="plan-storage"><IconSymbol name="cloud-upload" /> {{ t('billing.sub.storageOf', { storage: plan.storage }) }}</div>
+          <p class="subscription-used">{{ t('billing.sub.currentFiles', { size: formatSize(usedBytes) }) }}</p>
           <button
             class="button"
             :class="plan.id === 'pro' ? 'button-primary' : 'button-plan'"
@@ -493,13 +529,13 @@ onBeforeUnmount(() => {
             :disabled="Boolean(selecting) || startingTrial"
             @click="choosePlan(plan)"
           >
-            {{ selecting === plan.id ? 'Continuando...' : 'Escolher plano' }}
+            {{ selecting === plan.id ? t('billing.sub.continuing') : t('billing.sub.choosePlan') }}
           </button>
         </article>
       </div>
 
       <p v-if="!subscription" class="plans-footnote">
-        O teste gratuito dura 24 horas, sem cobrança automática. {{ paymentNote }} Cancele quando quiser.
+        {{ t('billing.sub.footnote', { note: paymentNote }) }}
       </p>
     </section>
   </main>

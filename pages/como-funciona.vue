@@ -1,26 +1,28 @@
 <script setup lang="ts">
+const { t } = useT()
+
 useHead({
-  title: 'Como funciona - Cloud Seller',
-  meta: [{ name: 'description', content: 'Veja como criar sua conta, escolher o armazenamento e guardar arquivos no Cloud Seller.' }],
+  title: computed(() => t('marketing.how.meta.title')),
+  meta: [{ name: 'description', content: computed(() => t('marketing.how.meta.description')) }],
 })
 
 const steps = [
   {
     number: '01',
-    title: 'Crie sua conta',
-    description: 'Cadastre seu e-mail, confirme o código enviado e entre pelo Cloud Seller.',
+    title: 'marketing.how.step1.title',
+    description: 'marketing.how.step1.text',
     icon: 'share' as const,
   },
   {
     number: '02',
-    title: 'Escolha seu espaço',
-    description: 'Selecione 100 GB, 500 GB ou 1 TB.',
+    title: 'marketing.how.step2.title',
+    description: 'marketing.how.step2.text',
     icon: 'hard-drive' as const,
   },
   {
     number: '03',
-    title: 'Envie e organize',
-    description: 'Crie pastas, envie arquivos e baixe-os novamente pelo painel da sua conta.',
+    title: 'marketing.how.step3.title',
+    description: 'marketing.how.step3.text',
     icon: 'cloud-upload' as const,
   },
 ]
@@ -31,16 +33,16 @@ const steps = [
     <SiteHeader />
 
     <section class="content-hero page-wrap">
-      <span class="eyebrow">SIMPLES DESDE O PRIMEIRO DIA</span>
-      <h1>Seus arquivos, em <span>poucos passos.</span></h1>
-      <p>Crie sua conta, escolha o espaço e acesse seus arquivos pelo painel do Cloud Seller.</p>
-      <NuxtLink class="button button-primary" to="/register">Criar minha conta <IconSymbol name="arrow-right" /></NuxtLink>
+      <span class="eyebrow">{{ t('marketing.how.hero.eyebrow') }}</span>
+      <h1>{{ t('marketing.how.hero.title1') }} <span>{{ t('marketing.how.hero.title2') }}</span></h1>
+      <p>{{ t('marketing.how.hero.text') }}</p>
+      <NuxtLink class="button button-primary" to="/register">{{ t('marketing.how.hero.cta') }} <IconSymbol name="arrow-right" /></NuxtLink>
     </section>
 
     <section class="content-section page-wrap" aria-labelledby="steps-title">
       <div class="content-section-heading">
-        <span class="eyebrow">COMO COMEÇAR</span>
-        <h2 id="steps-title">Do cadastro aos seus arquivos.</h2>
+        <span class="eyebrow">{{ t('marketing.how.start.eyebrow') }}</span>
+        <h2 id="steps-title">{{ t('marketing.how.start.title') }}</h2>
       </div>
       <div class="steps-grid">
         <article v-for="step in steps" :key="step.number" class="info-card step-card">
@@ -48,19 +50,19 @@ const steps = [
             <span class="step-number">{{ step.number }}</span>
             <span class="info-card-icon"><IconSymbol :name="step.icon" /></span>
           </div>
-          <h3>{{ step.title }}</h3>
-          <p>{{ step.description }}</p>
+          <h3>{{ t(step.title) }}</h3>
+          <p>{{ t(step.description) }}</p>
         </article>
       </div>
     </section>
 
     <section class="content-note page-wrap">
       <div>
-        <span class="eyebrow">ANTES DE ESCOLHER</span>
-        <h2>Escolha o espaço certo.</h2>
-        <p>Compare os planos disponíveis e selecione a capacidade que atende à sua rotina. Seus arquivos permanecem disponíveis pelo painel da conta.</p>
+        <span class="eyebrow">{{ t('marketing.how.note.eyebrow') }}</span>
+        <h2>{{ t('marketing.how.note.title') }}</h2>
+        <p>{{ t('marketing.how.note.text') }}</p>
       </div>
-      <NuxtLink class="button button-outline" to="/#planos">Conhecer os planos <IconSymbol name="arrow-right" /></NuxtLink>
+      <NuxtLink class="button button-outline" to="/#planos">{{ t('marketing.how.note.cta') }} <IconSymbol name="arrow-right" /></NuxtLink>
     </section>
 
     <SiteFooter />

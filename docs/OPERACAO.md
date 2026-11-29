@@ -16,7 +16,8 @@ Marque cada item. Sem eles, o recurso correspondente não funciona.
 | `NUXT_PUBLIC_SUPPORT_EMAIL`, `NUXT_PUBLIC_DPO_EMAIL` | Contato e encarregado (LGPD) | `contato@seudominio.com.br` |
 | `NUXT_PUBLIC_LEGAL_DRAFT` | `false` para tirar o aviso de rascunho, **só após revisão jurídica** | `false` |
 | `NUXT_PUBLIC_PRICE_BOOK` | `seguro` (padrão) ou `competitivo` (só após migrar o storage) | `seguro` |
-| `NUXT_PUBLIC_ENABLE_EUR` | `true` só depois de configurar IVA no Stripe | `false` |
+| `NUXT_PUBLIC_ENABLE_EUR` | `false` desliga a cobrança em EUR (Europa) | `true` |
+| `STRIPE_AUTOMATIC_TAX` | `true` calcula IVA no checkout (requer Stripe Tax configurado) | `false` |
 
 Depois de alterar variáveis, faça um novo deploy.
 

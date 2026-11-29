@@ -51,7 +51,8 @@ export default defineNuxtConfig({
       // Base dos downloads do app de backup (GitHub Releases).
       desktopDownloadBase: process.env.NUXT_PUBLIC_DESKTOP_DOWNLOAD_BASE || 'https://github.com/AnthonyBuilder/Cloud-Seller/releases/latest/download',
       desktopReleasesUrl: process.env.NUXT_PUBLIC_DESKTOP_RELEASES_URL || 'https://github.com/AnthonyBuilder/Cloud-Seller/releases/latest',
-      enableEur: process.env.NUXT_PUBLIC_ENABLE_EUR === 'true',
+      // EUR vem ligado; use NUXT_PUBLIC_ENABLE_EUR=false para desligar.
+      enableEur: process.env.NUXT_PUBLIC_ENABLE_EUR !== 'false',
       desktopRedirectUri: process.env.NUXT_PUBLIC_DESKTOP_REDIRECT_URI || 'http://localhost:53682/callback',
     },
   },

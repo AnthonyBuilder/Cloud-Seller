@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { theme, init, toggle } = useTheme()
+const { t } = useT()
 const mounted = ref(false)
 
 onMounted(() => {
@@ -14,8 +15,8 @@ const isDark = computed(() => mounted.value && theme.value === 'dark')
   <button
     class="theme-toggle"
     type="button"
-    :aria-label="isDark ? 'Ativar modo claro' : 'Ativar modo escuro'"
-    :title="isDark ? 'Modo claro' : 'Modo escuro'"
+    :aria-label="isDark ? t('common.theme.toLight') : t('common.theme.toDark')"
+    :title="isDark ? t('common.theme.light') : t('common.theme.dark')"
     :aria-pressed="isDark"
     @click="toggle"
   >

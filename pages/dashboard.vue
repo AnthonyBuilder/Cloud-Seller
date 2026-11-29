@@ -1,9 +1,36 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
-import { FILE_CATEGORIES, FILE_CATEGORY_LABELS, getFileCategory, type FileCategory } from '~/utils/file-types'
+import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
 import { clearStoredSession, isUnauthorizedError, isJwtExpired } from '~/utils/session'
 
-useHead({ title: 'Meus arquivos - Cloud Seller' })
+const { t, tp, locale } = useT()
+
+useHead({ title: computed(() => t('dash.title')) })
+
+// Mensagens em português do servidor (relocate/trash) -> chave de tradução; demais usam getAuthError.
+const SERVER_MESSAGE_KEYS: Record<string, string> = {
+  'A pasta de destino não existe': 'dash.server.destMissing',
+  'Informe um nome válido': 'dash.server.invalidName',
+  'Tipo de item inválido': 'dash.server.invalidKind',
+  'Arquivo inválido ou fora da sua conta': 'dash.server.invalidFile',
+  'O arquivo já está nessa pasta com esse nome': 'dash.server.sameLocation',
+  'Já existe um arquivo com esse nome no destino': 'dash.server.fileExists',
+  'A pasta raiz não pode ser movida ou renomeada': 'dash.server.rootFolder',
+  'Uma pasta não pode ser movida para dentro dela mesma': 'dash.server.intoSelf',
+  'Já existe uma pasta com esse nome no destino': 'dash.server.folderExists',
+  'A pasta não existe ou está vazia': 'dash.server.folderMissing',
+  'A pasta foi copiada, mas alguns arquivos originais não foram removidos; atualize a lista antes de continuar': 'dash.server.partialCopy',
+}
+
+function serverError(caught: unknown, fallback: string) {
+  const message = getAuthError(caught, fallback, t).message
+  const key = SERVER_MESSAGE_KEYS[message]
+  return key ? t(key) : message
+}
+
+function categoryLabel(category: FileCategory) {
+  return t(`dash.category.${category}`)
+}
 
 type DashboardCollection = 'all' | 'recent' | 'favorites'
 type SortOption = 'modified-desc' | 'modified-asc' | 'name-asc' | 'name-desc' | 'size-asc' | 'size-desc'
@@ -106,7 +133,7 @@ function loadFavorites() {
   } catch (caught) {
     console.error('Could not read saved favorites', caught)
     favoriteFileIds.value = []
-    uploadMessage.value = 'Não foi possível carregar os favoritos salvos neste navegador.'
+    uploadMessage.value = t('dash.msg.favoritesLoad')
   }
 }
 
@@ -119,7 +146,7 @@ function saveFavorites(next: string[]) {
     localStorage.setItem(favoriteStorageKey(), JSON.stringify(next))
     favoriteFileIds.value = next
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível salvar os favoritos neste navegador.').message
+    uploadMessage.value = serverError(caught, t('dash.msg.favoritesSave'))
   }
 }
 
@@ -164,7 +191,7 @@ async function setDashboardCollection(collection: DashboardCollection) {
   try {
     await refreshStorage()
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível carregar esta visualização.').message
+    uploadMessage.value = serverError(caught, t('dash.msg.viewLoad'))
   }
 }
 
@@ -320,14 +347,14 @@ const allVisibleFilesSelected = computed(() =>
 const categoryUsage = computed(() => FILE_CATEGORIES
   .map(category => ({
     category,
-    label: FILE_CATEGORY_LABELS[category],
+    label: categoryLabel(category),
     ...(storageSummary.value?.usageByCategory[category] || { bytes: 0, count: 0 }),
   }))
   .filter(category => category.count > 0)
   .sort((a, b) => b.bytes - a.bytes))
 const totalFileCount = computed(() => categoryUsage.value.reduce((sum, item) => sum + item.count, 0))
 const destinationFolders = computed(() => {
-  const options = new Map<string, string>([['/', 'Meu armazenamento']])
+  const options = new Map<string, string>([['/', t('dash.root')]])
   if (currentFolder.value !== '/') {
     options.set(currentFolder.value, currentFolder.value.split('/').filter(Boolean).join(' / '))
   }
@@ -337,7 +364,7 @@ const destinationFolders = computed(() => {
   const target = managementTarget.value
   if (target?.parentFolder) {
     options.set(target.parentFolder, target.parentFolder === '/'
-      ? 'Meu armazenamento'
+      ? t('dash.root')
       : target.parentFolder.split('/').filter(Boolean).join(' / '))
   }
   return Array.from(options, ([path, name]) => ({ path, name }))
@@ -360,9 +387,9 @@ const subscriptionNeedsPlan = computed(() => {
 })
 
 const breadcrumbs = computed(() => {
-  if (currentFolder.value === '/') return [{ name: 'Meu armazenamento', path: '/' }]
+  if (currentFolder.value === '/') return [{ name: t('dash.root'), path: '/' }]
   const parts = currentFolder.value.split('/').filter(Boolean)
-  const result = [{ name: 'Meu armazenamento', path: '/' }]
+  const result = [{ name: t('dash.root'), path: '/' }]
   let path = '/'
   for (const part of parts) {
     path += `${part}/`
@@ -379,7 +406,7 @@ watch(() => route.query.view, (view) => {
   search.value = ''
   clearSelection()
   void refreshStorage().catch((caught) => {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível carregar esta visualização.').message
+    uploadMessage.value = serverError(caught, t('dash.msg.viewLoad'))
   })
 })
 
@@ -409,7 +436,7 @@ onMounted(async () => {
       await navigateTo('/login?reauth=1')
       return
     }
-    uploadMessage.value = 'Não foi possível carregar o armazenamento da AWS.'
+    uploadMessage.value = t('dash.msg.storageLoad')
   }
 })
 
@@ -425,7 +452,7 @@ async function openFolder(folder: CloudFolder) {
   try {
     await refreshStorage()
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível abrir esta pasta.').message
+    uploadMessage.value = serverError(caught, t('dash.msg.folderOpen'))
   }
 }
 
@@ -436,13 +463,13 @@ async function goToBreadcrumb(path: string) {
   try {
     await refreshStorage()
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível carregar esta pasta.').message
+    uploadMessage.value = serverError(caught, t('dash.msg.folderLoad'))
   }
 }
 
 async function createFolder() {
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
   showFolderModal.value = true
@@ -453,12 +480,12 @@ async function createFolder() {
 
 async function confirmCreateFolder() {
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
   const name = newFolderName.value.trim()
   if (!name) {
-    uploadMessage.value = 'Digite um nome para a pasta.'
+    uploadMessage.value = t('dash.msg.folderNameEmpty')
     return
   }
 
@@ -472,9 +499,9 @@ async function confirmCreateFolder() {
       })
       showFolderModal.value = false
       await refreshStorage()
-      uploadMessage.value = `Pasta "${cleanName}" criada.`
+      uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
     } catch (error) {
-      uploadMessage.value = 'Não foi possível criar a pasta na AWS.'
+      uploadMessage.value = t('dash.msg.folderCreateFail')
     }
     return
   }
@@ -484,7 +511,7 @@ async function confirmCreateFolder() {
   const normalized = normalizePath(path)
 
   if (folders.value.some(folder => folder.path === normalized)) {
-    uploadMessage.value = 'Já existe uma pasta com esse nome.'
+    uploadMessage.value = t('dash.msg.folderExists')
     showFolderModal.value = false
     return
   }
@@ -496,7 +523,7 @@ async function confirmCreateFolder() {
   })
   await refreshStorage()
   showFolderModal.value = false
-  uploadMessage.value = `Pasta "${cleanName}" criada.`
+  uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
 }
 
 function handleDragEnter(event: DragEvent) {
@@ -515,7 +542,7 @@ async function handleFileDrop(event: DragEvent) {
   const droppedFiles = Array.from(event.dataTransfer?.files || [])
   if (!droppedFiles.length) return
   if (uploadBlocked.value) {
-    uploadMessage.value = 'Ative um plano com pagamento aprovado para enviar arquivos.'
+    uploadMessage.value = t('dash.msg.needPlan')
     return
   }
   await uploadFiles(droppedFiles)
@@ -532,13 +559,13 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
     return
   }
   if (uploadBlocked.value) {
-    uploadMessage.value = 'Ative um plano com pagamento aprovado para enviar arquivos.'
+    uploadMessage.value = t('dash.msg.needPlan')
     if (input) input.value = ''
     return
   }
 
   isUploading.value = true
-  uploadMessage.value = `Enviando ${selectedFiles.length} arquivo(s)...`
+  uploadMessage.value = tp('dash.upload.progress', selectedFiles.length)
   try {
     if (awsMode.value) {
       let added = 0
@@ -565,7 +592,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
                 body: { key },
               })
             } catch (caught) {
-              heartbeatError = getAuthError(caught, 'A reserva do envio expirou.').message
+              heartbeatError = serverError(caught, t('dash.upload.leaseExpired'))
               controller.abort()
             } finally {
               heartbeatInFlight = false
@@ -594,8 +621,8 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
           })
           added++
         } catch (caught) {
-          const detail = getAuthError(caught, 'Não foi possível concluir o envio.').message
-          uploadMessage.value = `Falha ao enviar "${file.name}": ${detail}`
+          const detail = serverError(caught, t('dash.upload.failDefault'))
+          uploadMessage.value = t('dash.upload.failFile', { name: file.name, detail })
           failures.push(`"${file.name}": ${detail}`)
           if (key) {
             try {
@@ -613,13 +640,13 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
       await refreshStorage()
       await refreshSubscription()
       if (added) {
-        uploadMessage.value = `${added} arquivo(s) enviado(s) para a AWS.${failures.length ? ` Falhas: ${failures.join('; ')}.` : ''}`
+        uploadMessage.value = `${tp('dash.upload.doneAws', added)}${failures.length ? ` ${t('dash.upload.failures', { failures: failures.join('; ') })}` : ''}`
       }
       return
     }
 
     if (!db) {
-      uploadMessage.value = 'O armazenamento local não está disponível.'
+      uploadMessage.value = t('dash.upload.localUnavailable')
       return
     }
 
@@ -637,9 +664,9 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
       added++
     }
     await refreshStorage()
-    uploadMessage.value = `${added} arquivo(s) enviado(s) para esta pasta.`
+    uploadMessage.value = tp('dash.upload.doneLocal', added)
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível atualizar o armazenamento.').message
+    uploadMessage.value = serverError(caught, t('dash.upload.storageFail'))
   } finally {
     if (input) input.value = ''
     isUploading.value = false
@@ -656,7 +683,7 @@ function downloadFile(file: CloudFile) {
         })
         window.location.assign(result.url)
       } catch {
-        uploadMessage.value = 'Não foi possível baixar o arquivo.'
+        uploadMessage.value = t('dash.download.fail')
       }
     })()
     return
@@ -693,7 +720,7 @@ async function downloadSelectedFiles() {
   try {
     for (let index = 0; index < targets.length; index++) {
       const file = targets[index]
-      bulkProgress.value = `Preparando ${index + 1} de ${targets.length}`
+      bulkProgress.value = t('dash.bulk.preparing', { current: index + 1, total: targets.length })
       try {
         if (awsMode.value) {
           const result = await $fetch<{ url: string }>('/api/files/download', {
@@ -706,17 +733,17 @@ async function downloadSelectedFiles() {
           triggerDownload(file, url)
           window.setTimeout(() => URL.revokeObjectURL(url), 1000)
         } else {
-          throw new Error('Conteúdo local indisponível')
+          throw new Error(t('dash.bulk.localMissing'))
         }
         downloaded++
         await new Promise(resolve => window.setTimeout(resolve, 350))
       } catch (caught) {
-        failures.push(`${file.name}: ${getAuthError(caught, 'falha no download').message}`)
+        failures.push(`${file.name}: ${serverError(caught, t('dash.bulk.downloadFail'))}`)
       }
     }
     uploadMessage.value = failures.length
-      ? `${downloaded} de ${targets.length} arquivos preparados. Falhas: ${failures.join('; ')}`
-      : `${downloaded} arquivo(s) enviado(s) para download.`
+      ? t('dash.bulk.partial', { done: downloaded, total: targets.length, failures: failures.join('; ') })
+      : tp('dash.bulk.downloaded', downloaded)
   } finally {
     bulkActionRunning.value = false
     bulkProgress.value = ''
@@ -727,10 +754,10 @@ async function deleteSelectedFiles() {
   const targets = [...selectedFiles.value]
   if (!targets.length || bulkActionRunning.value) return
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(`Mover ${targets.length} arquivo(s) selecionado(s) para a lixeira? Você poderá restaurar em até 30 dias.`)) return
+  if (!window.confirm(tp('dash.bulk.confirm', targets.length))) return
 
   bulkActionRunning.value = true
   const deletedIds = new Set<string>()
@@ -749,7 +776,7 @@ async function deleteSelectedFiles() {
         }
         deletedIds.add(file.id)
       } catch (caught) {
-        failures.push(`${file.name}: ${getAuthError(caught, 'falha ao excluir').message}`)
+        failures.push(`${file.name}: ${serverError(caught, t('dash.bulk.deleteFail'))}`)
       }
     }
 
@@ -759,13 +786,13 @@ async function deleteSelectedFiles() {
         await refreshStorage()
         await refreshSubscription()
       } catch (caught) {
-        failures.push(`Atualização da lista: ${getAuthError(caught, 'falha ao atualizar').message}`)
+        failures.push(t('dash.bulk.listRefresh', { detail: serverError(caught, t('dash.bulk.refreshFail')) }))
       }
     }
 
     uploadMessage.value = failures.length
-      ? `${deletedIds.size} arquivo(s) movido(s) para a lixeira. Falhas: ${failures.join('; ')}`
-      : `${deletedIds.size} arquivo(s) movido(s) para a lixeira.`
+      ? tp('dash.bulk.trashedFailures', deletedIds.size, { failures: failures.join('; ') })
+      : tp('dash.bulk.trashed', deletedIds.size)
   } finally {
     bulkActionRunning.value = false
   }
@@ -788,10 +815,10 @@ async function previewFile(file: CloudFile) {
       previewUrl.value = URL.createObjectURL(file.blob)
       previewContentType.value = file.mime
     } else {
-      throw new Error('O conteúdo deste arquivo não está disponível para visualização.')
+      throw new Error(t('dash.preview.unavailable'))
     }
   } catch (caught) {
-    previewError.value = getAuthError(caught, 'Não foi possível visualizar este arquivo.').message
+    previewError.value = serverError(caught, t('dash.preview.fail'))
   } finally {
     previewLoading.value = false
   }
@@ -808,10 +835,10 @@ function closePreview() {
 
 async function deleteFile(file: CloudFile) {
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(`Mover "${file.name}" para a lixeira? Você poderá restaurar em até 30 dias.`)) return
+  if (!window.confirm(t('dash.file.confirmTrash', { name: file.name }))) return
   if (awsMode.value) {
     await $fetch('/api/files/delete', {
       method: 'DELETE',
@@ -819,20 +846,20 @@ async function deleteFile(file: CloudFile) {
       body: { key: file.id },
     })
     await refreshStorage()
-    uploadMessage.value = `Arquivo "${file.name}" excluído.`
+    uploadMessage.value = t('dash.file.deleted', { name: file.name })
     return
   }
   await deleteRecord('files', file.id)
   await refreshStorage()
-  uploadMessage.value = `Arquivo "${file.name}" excluído.`
+  uploadMessage.value = t('dash.file.deleted', { name: file.name })
 }
 
 async function deleteFolder(folder: CloudFolder) {
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(`Mover a pasta "${folder.name}" e todo o conteúdo nela para a lixeira? Você poderá restaurar em até 30 dias.`)) return
+  if (!window.confirm(t('dash.folder.confirmTrash', { name: folder.name }))) return
   if (awsMode.value) {
     await $fetch('/api/files/folder', {
       method: 'DELETE',
@@ -840,7 +867,7 @@ async function deleteFolder(folder: CloudFolder) {
       body: { path: folder.path },
     })
     await refreshStorage()
-    uploadMessage.value = `Pasta "${folder.name}" excluída.`
+    uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
     return
   }
 
@@ -854,14 +881,14 @@ async function deleteFolder(folder: CloudFolder) {
   for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
   for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
   await refreshStorage()
-  uploadMessage.value = `Pasta "${folder.name}" excluída.`
+  uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
 }
 
 function startManagement(target: CloudFile, kind: 'file', mode: 'rename' | 'move'): void
 function startManagement(target: CloudFolder, kind: 'folder', mode: 'rename' | 'move'): void
 function startManagement(target: CloudFile | CloudFolder, kind: ManagementTarget['kind'], mode: 'rename' | 'move') {
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     return
   }
   const isFile = 'id' in target
@@ -885,14 +912,14 @@ async function saveManagement() {
   const target = managementTarget.value
   if (!target || managingItem.value) return
   if (readOnlyStorage.value) {
-    uploadMessage.value = 'O período gratuito terminou; o armazenamento está somente para leitura.'
+    uploadMessage.value = t('dash.msg.readOnly')
     closeManagement()
     return
   }
 
   const newName = managementName.value.trim().replace(/[\\/]/g, '-')
   if (!newName || newName === '.' || newName === '..') {
-    uploadMessage.value = 'Informe um nome válido para o item.'
+    uploadMessage.value = t('dash.manage.invalidName')
     return
   }
 
@@ -902,7 +929,7 @@ async function saveManagement() {
     return
   }
   if (target.kind === 'folder' && (destination === target.source || destination.startsWith(target.source))) {
-    uploadMessage.value = 'Uma pasta não pode ser movida para dentro dela mesma.'
+    uploadMessage.value = t('dash.manage.intoSelf')
     return
   }
 
@@ -926,17 +953,17 @@ async function saveManagement() {
       }
     } else if (target.kind === 'file') {
       const file = files.value.find(item => item.id === target.source)
-      if (!file) throw new Error('O arquivo não está mais disponível.')
+      if (!file) throw new Error(t('dash.manage.fileGone'))
       const collision = files.value.some(item =>
         item.id !== file.id && item.folder === destination && item.name === newName,
       )
-      if (collision) throw new Error('Já existe um arquivo com esse nome no destino.')
+      if (collision) throw new Error(t('dash.manage.fileExists'))
       await saveRecord('files', { ...file, name: newName, folder: destination })
     } else {
       const sourcePath = normalizePath(target.source)
       const destinationPath = normalizePath(`${destination === '/' ? '' : destination}${newName}`)
       if (folders.value.some(folder => folder.path === destinationPath && folder.path !== sourcePath)) {
-        throw new Error('Já existe uma pasta com esse nome no destino.')
+        throw new Error(t('dash.manage.folderExists'))
       }
       const affectedFolders = folders.value.filter(folder =>
         folder.path === sourcePath || folder.path.startsWith(sourcePath),
@@ -960,10 +987,10 @@ async function saveManagement() {
 
     await refreshStorage()
     clearSelection()
-    uploadMessage.value = `${target.kind === 'file' ? 'Arquivo' : 'Pasta'} "${target.name}" atualizado(a).`
+    uploadMessage.value = t(target.kind === 'file' ? 'dash.manage.fileUpdated' : 'dash.manage.folderUpdated', { name: target.name })
     closeManagement()
   } catch (caught) {
-    uploadMessage.value = getAuthError(caught, 'Não foi possível mover ou renomear o item.').message
+    uploadMessage.value = serverError(caught, t('dash.manage.fail'))
   } finally {
     managingItem.value = false
   }
@@ -973,11 +1000,13 @@ function formatSize(bytes: number) {
   if (bytes === 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+  const digits = index === 0 ? 0 : 1
+  const value = new Intl.NumberFormat(locale.value, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(bytes / 1024 ** index)
+  return `${value} ${units[index]}`
 }
 
 function formatDate(timestamp: number) {
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale.value, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -986,7 +1015,7 @@ function formatDate(timestamp: number) {
 
 function formatTrialEnd(timestamp?: number) {
   if (!timestamp) return ''
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(locale.value, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -1021,47 +1050,48 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
 <template>
   <main class="dashboard-page">
     <aside class="dashboard-sidebar">
-      <a class="brand" href="/" aria-label="Cloud Seller, início">
+      <a class="brand" href="/" :aria-label="t('dash.brand.aria')">
         <span class="brand-mark"><IconSymbol name="cloud-upload" /></span>
         <span>cloud seller<span class="brand-dot">.</span></span>
       </a>
 
-      <nav class="dashboard-nav" aria-label="Área do usuário">
-        <NuxtLink to="/dashboard" :class="{ active: currentCollection === 'all' }"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
-        <NuxtLink to="/dashboard?view=recent" :class="{ active: currentCollection === 'recent' }"><IconSymbol name="clock" /> Recentes</NuxtLink>
-        <NuxtLink to="/dashboard?view=favorites" :class="{ active: currentCollection === 'favorites' }"><IconSymbol name="star" /> Favoritos</NuxtLink>
-        <NuxtLink to="/trash"><IconSymbol name="trash" /> Lixeira</NuxtLink>
-        <NuxtLink to="/backup"><IconSymbol name="cloud-upload" /> App de backup</NuxtLink>
-        <NuxtLink to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
+      <nav class="dashboard-nav" :aria-label="t('dash.nav.aria')">
+        <NuxtLink to="/dashboard" :class="{ active: currentCollection === 'all' }"><IconSymbol name="grid" /> {{ t('dash.nav.files') }}</NuxtLink>
+        <NuxtLink to="/dashboard?view=recent" :class="{ active: currentCollection === 'recent' }"><IconSymbol name="clock" /> {{ t('dash.nav.recent') }}</NuxtLink>
+        <NuxtLink to="/dashboard?view=favorites" :class="{ active: currentCollection === 'favorites' }"><IconSymbol name="star" /> {{ t('dash.nav.favorites') }}</NuxtLink>
+        <NuxtLink to="/trash"><IconSymbol name="trash" /> {{ t('dash.nav.trash') }}</NuxtLink>
+        <NuxtLink to="/backup"><IconSymbol name="cloud-upload" /> {{ t('dash.nav.backup') }}</NuxtLink>
+        <NuxtLink to="/conta"><IconSymbol name="user" /> {{ t('dash.nav.account') }}</NuxtLink>
       </nav>
 
       <div class="storage-summary">
-        <span>Armazenamento</span>
-        <strong>{{ formatSize(storageSummary?.usedBytes || 0) }} <small>de {{ storageSummary?.subscription?.storage || '—' }}</small></strong>
+        <span>{{ t('dash.storage.title') }}</span>
+        <strong>{{ formatSize(storageSummary?.usedBytes || 0) }} <small>{{ t('dash.storage.of', { total: storageSummary?.subscription?.storage || '—' }) }}</small></strong>
         <div class="storage-bar"><span :style="{ width: `${storagePercent}%` }" /></div>
-        <small v-if="storageSummary?.subscription?.status === 'active'">Plano ativo</small>
+        <small v-if="storageSummary?.subscription?.status === 'active'">{{ t('dash.storage.active') }}</small>
         <small v-else-if="storageSummary?.subscription?.status === 'trial'">
-          Teste grátis até {{ formatTrialEnd(storageSummary.subscription.trialEndsAt) }}
+          {{ t('dash.storage.trial', { date: formatTrialEnd(storageSummary.subscription.trialEndsAt) }) }}
         </small>
-        <small v-else-if="storageSummary?.subscription?.status === 'expired'">Acesso somente para leitura</small>
-        <small v-else-if="storageSummary?.subscription">Pagamento pendente ou inacessível</small>
-        <NuxtLink class="storage-billing-link" to="/subscription">Plano e pagamento</NuxtLink>
+        <small v-else-if="storageSummary?.subscription?.status === 'expired'">{{ t('dash.storage.readOnly') }}</small>
+        <small v-else-if="storageSummary?.subscription">{{ t('dash.storage.pending') }}</small>
+        <NuxtLink class="storage-billing-link" to="/subscription">{{ t('dash.storage.billing') }}</NuxtLink>
       </div>
 
-      <button class="logout-button" type="button" @click="logout">Sair da conta</button>
+      <button class="logout-button" type="button" @click="logout">{{ t('dash.logout') }}</button>
     </aside>
 
     <section class="dashboard-main">
       <header class="dashboard-header">
         <div class="dashboard-heading-copy">
-          <p>Olá, {{ session?.name || 'usuário' }}</p>
+          <p>{{ t('dash.greeting', { name: session?.name || t('dash.greeting.fallback') }) }}</p>
           <div class="dashboard-title-row">
-            <h1>{{ currentCollection === 'recent' ? 'Recentes' : currentCollection === 'favorites' ? 'Favoritos' : 'Meus arquivos' }}</h1>
-            <span class="dashboard-item-count">{{ itemCount }} {{ itemCount === 1 ? 'item' : 'itens' }}</span>
+            <h1>{{ currentCollection === 'recent' ? t('dash.nav.recent') : currentCollection === 'favorites' ? t('dash.nav.favorites') : t('dash.nav.files') }}</h1>
+            <span class="dashboard-item-count">{{ t(itemCount === 1 ? 'dash.itemCount.one' : 'dash.itemCount.other', { count: itemCount }) }}</span>
           </div>
-          <p class="dashboard-subtitle">Encontre e organize seus arquivos em um só lugar.</p>
+          <p class="dashboard-subtitle">{{ t('dash.subtitle') }}</p>
         </div>
         <div class="dashboard-header-tools">
+          <LocaleSwitcher />
           <ThemeToggle />
           <div class="user-avatar">{{ session?.name?.charAt(0).toUpperCase() || 'U' }}</div>
         </div>
@@ -1071,57 +1101,57 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         v-if="storageSummary?.subscription?.status === 'trial'"
         class="subscription-alert subscription-trial-alert"
       >
-        Teste gratuito até {{ formatTrialEnd(storageSummary.subscription.trialEndsAt) }}. Sem cobrança automática; após o período, os arquivos ficam disponíveis para leitura e download.
-        <NuxtLink to="/subscription">Ver planos pagos</NuxtLink>
+        {{ t('dash.alert.trial', { date: formatTrialEnd(storageSummary.subscription.trialEndsAt) }) }}
+        <NuxtLink to="/subscription">{{ t('dash.alert.trialLink') }}</NuxtLink>
       </div>
       <div
         v-else-if="subscriptionNeedsPlan"
         class="subscription-alert"
       >
         {{ storageSummary?.subscription?.status === 'expired'
-          ? 'Seu período gratuito terminou. Você ainda pode visualizar e baixar os arquivos; escolha um plano para enviar novos.'
-          : 'Ative um plano para enviar novos arquivos.' }}
-        <NuxtLink to="/subscription">Escolher plano</NuxtLink>
+          ? t('dash.alert.expired')
+          : t('dash.alert.needPlan') }}
+        <NuxtLink to="/subscription">{{ t('dash.alert.choosePlan') }}</NuxtLink>
       </div>
       <div
         v-else-if="storageSummary && storageSummary.subscription && storageSummary.usedBytes >= storageSummary.subscription.quotaBytes"
         class="subscription-alert"
       >
-        Você atingiu o limite do plano. Exclua arquivos para liberar espaço antes de enviar outros.
+        {{ t('dash.alert.quota') }}
       </div>
 
       <div class="dashboard-toolbar">
         <label class="file-search">
           <IconSymbol name="search" />
-          <input v-model="search" type="search" placeholder="Buscar arquivos" />
+          <input v-model="search" type="search" :placeholder="t('dash.search.placeholder')" />
         </label>
         <div class="dashboard-actions">
-          <button class="folder-button" type="button" @click="createFolder"><IconSymbol name="plus" /> Nova pasta</button>
+          <button class="folder-button" type="button" @click="createFolder"><IconSymbol name="plus" /> {{ t('dash.newFolder') }}</button>
           <button
             class="upload-button"
             type="button"
             :disabled="uploadBlocked || isUploading"
-            :title="uploadBlocked ? 'Seu plano não permite novos envios neste momento.' : undefined"
+            :title="uploadBlocked ? t('dash.upload.blockedTitle') : undefined"
             @click="fileInput?.click()"
           >
-            <IconSymbol name="upload" /> {{ isUploading ? 'Enviando...' : 'Enviar arquivos' }}
+            <IconSymbol name="upload" /> {{ isUploading ? t('dash.upload.sending') : t('dash.upload.button') }}
           </button>
           <input ref="fileInput" class="hidden-file-input" type="file" multiple @change="handleFileSelection" />
         </div>
       </div>
 
-      <section v-if="categoryUsage.length" class="category-usage" aria-label="Uso por tipo de arquivo">
+      <section v-if="categoryUsage.length" class="category-usage" :aria-label="t('dash.usage.aria')">
         <article v-for="item in categoryUsage" :key="item.category" class="category-usage-card">
           <span class="category-usage-icon" :class="`type-${item.category}`">
             <IconSymbol :name="categoryIconName(item.category)" />
           </span>
           <span class="category-usage-copy">
             <strong>{{ item.label }}</strong>
-            <small>{{ item.count }} arquivo(s)</small>
+            <small>{{ tp('dash.usage.files', item.count) }}</small>
           </span>
           <strong class="category-usage-size">{{ formatSize(item.bytes) }}</strong>
         </article>
-        <span class="category-usage-total">{{ totalFileCount }} arquivos armazenados</span>
+        <span class="category-usage-total">{{ tp('dash.usage.total', totalFileCount) }}</span>
       </section>
 
       <div class="file-options-toolbar">
@@ -1133,9 +1163,9 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           @click="showOrganizationControls = !showOrganizationControls"
         >
           <IconSymbol name="filter" />
-          <span>Organizar</span>
+          <span>{{ t('dash.organize') }}</span>
           <span v-if="typeFilter !== 'all'" class="organization-active-filter">
-            {{ FILE_CATEGORY_LABELS[typeFilter] }}
+            {{ categoryLabel(typeFilter) }}
           </span>
         </button>
         <div
@@ -1145,23 +1175,23 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         >
           <label class="file-select-control">
             <IconSymbol name="filter" />
-            <span>Tipo</span>
-            <select v-model="typeFilter" aria-label="Filtrar por tipo de arquivo" @change="showOrganizationControls = false">
-              <option value="all">Todos</option>
+            <span>{{ t('dash.filter.type') }}</span>
+            <select v-model="typeFilter" :aria-label="t('dash.filter.aria')" @change="showOrganizationControls = false">
+              <option value="all">{{ t('dash.filter.all') }}</option>
               <option v-for="category in FILE_CATEGORIES" :key="category" :value="category">
-                {{ FILE_CATEGORY_LABELS[category] }}
+                {{ categoryLabel(category) }}
               </option>
             </select>
           </label>
           <label class="file-select-control sort-control">
-            <span>Ordenar</span>
-            <select v-model="sortOption" aria-label="Ordenar arquivos" @change="showOrganizationControls = false">
-              <option value="modified-desc">Mais recentes</option>
-              <option value="modified-asc">Mais antigos</option>
-              <option value="name-asc">Nome A–Z</option>
-              <option value="name-desc">Nome Z–A</option>
-              <option value="size-desc">Maior tamanho</option>
-              <option value="size-asc">Menor tamanho</option>
+            <span>{{ t('dash.sort.label') }}</span>
+            <select v-model="sortOption" :aria-label="t('dash.sort.aria')" @change="showOrganizationControls = false">
+              <option value="modified-desc">{{ t('dash.sort.modified-desc') }}</option>
+              <option value="modified-asc">{{ t('dash.sort.modified-asc') }}</option>
+              <option value="name-asc">{{ t('dash.sort.name-asc') }}</option>
+              <option value="name-desc">{{ t('dash.sort.name-desc') }}</option>
+              <option value="size-desc">{{ t('dash.sort.size-desc') }}</option>
+              <option value="size-asc">{{ t('dash.sort.size-asc') }}</option>
             </select>
           </label>
         </div>
@@ -1173,14 +1203,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           @click="toggleAllVisibleFiles"
         >
           <IconSymbol :name="allVisibleFilesSelected ? 'close' : 'check'" />
-          {{ allVisibleFilesSelected ? 'Desmarcar' : 'Selecionar tudo' }}
+          {{ allVisibleFilesSelected ? t('dash.select.none') : t('dash.select.all') }}
         </button>
-        <div class="view-mode-control" role="group" aria-label="Modo de visualização">
+        <div class="view-mode-control" role="group" :aria-label="t('dash.view.aria')">
           <button
             type="button"
             :class="{ active: viewMode === 'list' }"
             :aria-pressed="viewMode === 'list'"
-            aria-label="Visualização em lista"
+            :aria-label="t('dash.view.list')"
             @click="viewMode = 'list'"
           >
             <IconSymbol name="list" />
@@ -1189,7 +1219,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             type="button"
             :class="{ active: viewMode === 'grid' }"
             :aria-pressed="viewMode === 'grid'"
-            aria-label="Visualização em grade"
+            :aria-label="t('dash.view.grid')"
             @click="viewMode = 'grid'"
           >
             <IconSymbol name="grid" />
@@ -1198,10 +1228,10 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       </div>
 
       <div v-if="selectedFiles.length" class="bulk-toolbar">
-        <span v-if="selectedFiles.length" class="selected-count">{{ selectedFiles.length }} selecionado(s)</span>
+        <span v-if="selectedFiles.length" class="selected-count">{{ tp('dash.bulk.selected', selectedFiles.length) }}</span>
         <div v-if="selectedFiles.length" class="bulk-actions">
           <button type="button" class="bulk-button" :disabled="bulkActionRunning" @click="downloadSelectedFiles">
-            <IconSymbol name="download" /> Baixar selecionados
+            <IconSymbol name="download" /> {{ t('dash.bulk.download') }}
           </button>
           <button
             type="button"
@@ -1209,14 +1239,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             :disabled="bulkActionRunning || readOnlyStorage"
             @click="deleteSelectedFiles"
           >
-            <IconSymbol name="trash" /> Excluir
+            <IconSymbol name="trash" /> {{ t('dash.bulk.delete') }}
           </button>
-          <button type="button" class="bulk-clear-button" @click="clearSelection">Limpar seleção</button>
+          <button type="button" class="bulk-clear-button" @click="clearSelection">{{ t('dash.bulk.clear') }}</button>
         </div>
         <span v-if="bulkProgress" class="bulk-progress" aria-live="polite">{{ bulkProgress }}</span>
       </div>
 
-      <nav class="breadcrumbs" aria-label="Caminho da pasta">
+      <nav class="breadcrumbs" :aria-label="t('dash.breadcrumbs.aria')">
         <button
           v-for="(crumb, index) in breadcrumbs"
           :key="crumb.path"
@@ -1230,9 +1260,9 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
 
       <p v-if="uploadMessage" class="upload-message">{{ uploadMessage }}</p>
       <p class="drop-hint">
-        <template v-if="currentCollection === 'recent'">Arquivos modificados nos últimos 30 dias. </template>
-        <template v-else-if="currentCollection === 'favorites'">Favoritos salvos neste navegador. </template>
-        Arraste e solte arquivos aqui ou use “Enviar arquivos”.
+        <template v-if="currentCollection === 'recent'">{{ t('dash.hint.recent') }} </template>
+        <template v-else-if="currentCollection === 'favorites'">{{ t('dash.hint.favorites') }} </template>
+        {{ t('dash.hint.drop') }}
       </p>
 
       <div
@@ -1244,13 +1274,13 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         @drop.prevent="handleFileDrop"
       >
         <div v-if="isDraggingFiles" class="drop-overlay" aria-live="polite">
-          Solte os arquivos para enviá-los a esta pasta
+          {{ t('dash.drop.overlay') }}
         </div>
         <div class="files-panel" :class="{ 'files-panel-grid': viewMode === 'grid' }">
           <div v-if="viewMode === 'list'" class="files-heading">
-            <span>Nome</span>
-            <span>Tamanho</span>
-            <span>Modificado</span>
+            <span>{{ t('dash.heading.name') }}</span>
+            <span>{{ t('dash.heading.size') }}</span>
+            <span>{{ t('dash.heading.modified') }}</span>
             <span />
           </div>
 
@@ -1264,15 +1294,15 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               <span class="folder-icon"><IconSymbol name="folder" /></span>
               <strong>{{ folder.name }}</strong>
             </button>
-            <span class="file-size">Pasta</span>
+            <span class="file-size">{{ t('dash.folder.label') }}</span>
             <span class="file-modified">—</span>
             <div class="file-actions">
               <button
                 class="icon-action-button"
                 type="button"
                 :disabled="readOnlyStorage"
-                :aria-label="`Mover pasta ${folder.name}`"
-                title="Mover pasta"
+                :aria-label="t('dash.folder.moveAria', { name: folder.name })"
+                :title="t('dash.folder.move')"
                 @click="startManagement(folder, 'folder', 'move')"
               >
                 <IconSymbol name="move" />
@@ -1281,8 +1311,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 class="icon-action-button"
                 type="button"
                 :disabled="readOnlyStorage"
-                :aria-label="`Renomear pasta ${folder.name}`"
-                title="Renomear pasta"
+                :aria-label="t('dash.folder.renameAria', { name: folder.name })"
+                :title="t('dash.folder.rename')"
                 @click="startManagement(folder, 'folder', 'rename')"
               >
                 <IconSymbol name="edit" />
@@ -1291,8 +1321,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 class="icon-action-button delete-button"
                 type="button"
                 :disabled="readOnlyStorage"
-                :aria-label="`Excluir pasta ${folder.name}`"
-                title="Mover pasta para a lixeira"
+                :aria-label="t('dash.folder.trashAria', { name: folder.name })"
+                :title="t('dash.folder.trash')"
                 @click="deleteFolder(folder)"
               >
                 <IconSymbol name="trash" />
@@ -1312,14 +1342,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 class="file-select-checkbox"
                 type="checkbox"
                 :value="file.id"
-                :aria-label="`Selecionar ${file.name}`"
+                :aria-label="t('dash.file.select', { name: file.name })"
               />
               <span class="file-type" :class="`type-${fileCategory(file)}`">
                 <button
                   v-if="fileCategory(file) === 'image' && supportsPreview(file)"
                   class="file-thumbnail-button"
                   type="button"
-                  :aria-label="`Visualizar ${file.name}`"
+                  :aria-label="t('dash.file.view', { name: file.name })"
                   @click="previewFile(file)"
                 >
                   <FileThumbnail :file-key="file.id" :name="file.name" :blob="file.blob" />
@@ -1331,7 +1361,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               </span>
               <span class="file-name-copy">
                 <strong>{{ file.name }}</strong>
-                <small v-if="isFavorite(file)" class="favorite-label"><IconSymbol name="star" /> Favorito</small>
+                <small v-if="isFavorite(file)" class="favorite-label"><IconSymbol name="star" /> {{ t('dash.file.favoriteLabel') }}</small>
               </span>
             </div>
             <span class="file-size">{{ formatSize(file.size) }}</span>
@@ -1341,8 +1371,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 v-if="supportsPreview(file)"
                 class="icon-action-button preview-button"
                 type="button"
-                :aria-label="`Visualizar ${file.name}`"
-                title="Visualizar"
+                :aria-label="t('dash.file.view', { name: file.name })"
+                :title="t('dash.file.viewTitle')"
                 @click="previewFile(file)"
               >
                 <IconSymbol name="eye" />
@@ -1352,8 +1382,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 :class="{ 'is-favorite': isFavorite(file) }"
                 type="button"
                 :aria-pressed="isFavorite(file)"
-                :aria-label="isFavorite(file) ? `Remover ${file.name} dos favoritos` : `Adicionar ${file.name} aos favoritos`"
-                :title="isFavorite(file) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
+                :aria-label="isFavorite(file) ? t('dash.file.unfavoriteAria', { name: file.name }) : t('dash.file.favoriteAria', { name: file.name })"
+                :title="isFavorite(file) ? t('dash.file.unfavoriteTitle') : t('dash.file.favoriteTitle')"
                 @click="toggleFavorite(file)"
               >
                 <IconSymbol name="star" />
@@ -1362,8 +1392,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 class="icon-action-button"
                 type="button"
                 :disabled="readOnlyStorage"
-                :aria-label="`Mover ${file.name}`"
-                title="Mover"
+                :aria-label="t('dash.file.moveAria', { name: file.name })"
+                :title="t('dash.file.move')"
                 @click="startManagement(file, 'file', 'move')"
               >
                 <IconSymbol name="move" />
@@ -1372,14 +1402,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 class="icon-action-button"
                 type="button"
                 :disabled="readOnlyStorage"
-                :aria-label="`Renomear ${file.name}`"
-                title="Renomear"
+                :aria-label="t('dash.file.renameAria', { name: file.name })"
+                :title="t('dash.file.rename')"
                 @click="startManagement(file, 'file', 'rename')"
               >
                 <IconSymbol name="edit" />
               </button>
-              <button class="icon-action-button download-button" type="button" :aria-label="`Baixar ${file.name}`" title="Baixar" @click="downloadFile(file)"><IconSymbol name="download" /></button>
-              <button class="icon-action-button delete-button" type="button" :disabled="readOnlyStorage" :aria-label="`Excluir ${file.name}`" title="Excluir" @click="deleteFile(file)"><IconSymbol name="trash" /></button>
+              <button class="icon-action-button download-button" type="button" :aria-label="t('dash.file.downloadAria', { name: file.name })" :title="t('dash.file.download')" @click="downloadFile(file)"><IconSymbol name="download" /></button>
+              <button class="icon-action-button delete-button" type="button" :disabled="readOnlyStorage" :aria-label="t('dash.file.deleteAria', { name: file.name })" :title="t('dash.file.delete')" @click="deleteFile(file)"><IconSymbol name="trash" /></button>
             </div>
           </article>
 
@@ -1387,21 +1417,21 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             <span class="empty-files-icon"><IconSymbol name="folder" /></span>
             <strong>
               {{ search
-                ? 'Nenhum item encontrado'
+                ? t('dash.empty.search.title')
                 : currentCollection === 'favorites'
-                  ? 'Nenhum favorito ainda'
+                  ? t('dash.empty.favorites.title')
                   : currentCollection === 'recent'
-                    ? 'Nenhum arquivo recente'
-                    : 'Esta pasta está vazia' }}
+                    ? t('dash.empty.recent.title')
+                    : t('dash.empty.folder.title') }}
             </strong>
             <p>
               {{ search
-                ? 'Tente buscar por outro nome.'
+                ? t('dash.empty.search.text')
                 : currentCollection === 'favorites'
-                  ? 'Use a estrela ao lado de um arquivo para guardá-lo aqui.'
+                  ? t('dash.empty.favorites.text')
                   : currentCollection === 'recent'
-                    ? 'Arquivos modificados nos últimos 30 dias aparecerão aqui.'
-                    : 'Arraste arquivos para cá ou use o botão “Enviar arquivos”.' }}
+                    ? t('dash.empty.recent.text')
+                    : t('dash.empty.folder.text') }}
             </p>
           </div>
         </div>
@@ -1410,26 +1440,26 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
 
     <div v-if="showFolderModal" class="folder-modal-backdrop" role="presentation" @click.self="showFolderModal = false">
       <form class="folder-modal" @submit.prevent="confirmCreateFolder">
-        <span class="eyebrow">NOVA PASTA</span>
-        <h2>Escolha um nome</h2>
-        <input id="folder-name" v-model="newFolderName" type="text" placeholder="Ex: Fotos" maxlength="80" />
+        <span class="eyebrow">{{ t('dash.modal.folder.eyebrow') }}</span>
+        <h2>{{ t('dash.modal.folder.title') }}</h2>
+        <input id="folder-name" v-model="newFolderName" type="text" :placeholder="t('dash.modal.folder.placeholder')" maxlength="80" />
         <div class="folder-modal-actions">
-          <button type="button" class="folder-button" @click="showFolderModal = false">Cancelar</button>
-          <button type="submit" class="upload-button">Criar pasta</button>
+          <button type="button" class="folder-button" @click="showFolderModal = false">{{ t('dash.modal.cancel') }}</button>
+          <button type="submit" class="upload-button">{{ t('dash.modal.folder.create') }}</button>
         </div>
       </form>
     </div>
 
     <div v-if="managementTarget" class="folder-modal-backdrop" role="presentation" @click.self="closeManagement">
       <form class="folder-modal management-modal" @submit.prevent="saveManagement">
-        <span class="eyebrow">{{ managementMode === 'move' ? 'MOVER ITEM' : 'RENOMEAR ITEM' }}</span>
-        <h2>{{ managementMode === 'move' ? 'Organize seus arquivos' : 'Escolha um novo nome' }}</h2>
+        <span class="eyebrow">{{ managementMode === 'move' ? t('dash.modal.move.eyebrow') : t('dash.modal.rename.eyebrow') }}</span>
+        <h2>{{ managementMode === 'move' ? t('dash.modal.move.title') : t('dash.modal.rename.title') }}</h2>
         <label class="modal-field">
-          <span>Nome</span>
+          <span>{{ t('dash.modal.field.name') }}</span>
           <input v-model="managementName" type="text" maxlength="160" required />
         </label>
         <label v-if="managementMode === 'move'" class="modal-field">
-          <span>Mover para</span>
+          <span>{{ t('dash.modal.field.moveTo') }}</span>
           <select v-model="destinationFolder">
             <option v-for="folder in destinationFolders" :key="folder.path" :value="folder.path">
               {{ folder.name }}
@@ -1437,10 +1467,10 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           </select>
         </label>
         <div class="folder-modal-actions">
-          <button type="button" class="folder-button" :disabled="managingItem" @click="closeManagement">Cancelar</button>
+          <button type="button" class="folder-button" :disabled="managingItem" @click="closeManagement">{{ t('dash.modal.cancel') }}</button>
           <button type="submit" class="upload-button" :disabled="managingItem">
             <IconSymbol :name="managementMode === 'move' ? 'move' : 'check'" />
-            {{ managingItem ? 'Salvando...' : managementMode === 'move' ? 'Mover item' : 'Salvar nome' }}
+            {{ managingItem ? t('dash.modal.saving') : managementMode === 'move' ? t('dash.modal.move.save') : t('dash.modal.rename.save') }}
           </button>
         </div>
       </form>
@@ -1451,16 +1481,16 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         class="preview-modal"
         role="dialog"
         aria-modal="true"
-        :aria-label="`Visualização de ${previewFileItem.name}`"
+        :aria-label="t('dash.preview.aria', { name: previewFileItem.name })"
       >
         <header class="preview-modal-header">
           <h2>{{ previewFileItem.name }}</h2>
-          <button class="preview-close-button" type="button" aria-label="Fechar visualização" @click="closePreview">
-            Fechar
+          <button class="preview-close-button" type="button" :aria-label="t('dash.preview.closeAria')" @click="closePreview">
+            {{ t('dash.preview.close') }}
           </button>
         </header>
         <div class="preview-content">
-          <p v-if="previewLoading" class="preview-status">Carregando visualização...</p>
+          <p v-if="previewLoading" class="preview-status">{{ t('dash.preview.loading') }}</p>
           <p v-else-if="previewError" class="preview-status preview-error">{{ previewError }}</p>
           <img
             v-else-if="previewContentType.startsWith('image/')"
@@ -1473,14 +1503,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             v-else-if="previewContentType === 'application/pdf'"
             class="preview-frame"
             :src="previewUrl"
-            :title="`Visualização de ${previewFileItem.name}`"
+            :title="t('dash.preview.aria', { name: previewFileItem.name })"
             referrerpolicy="no-referrer"
           />
           <iframe
             v-else
             class="preview-frame preview-text-frame"
             :src="previewUrl"
-            :title="`Visualização de ${previewFileItem.name}`"
+            :title="t('dash.preview.aria', { name: previewFileItem.name })"
             referrerpolicy="no-referrer"
             sandbox=""
           />

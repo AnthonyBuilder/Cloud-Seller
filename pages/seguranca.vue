@@ -1,23 +1,25 @@
 <script setup lang="ts">
+const { t } = useT()
+
 useHead({
-  title: 'Segurança e privacidade - Cloud Seller',
-  meta: [{ name: 'description', content: 'Conheça como o Cloud Seller protege o acesso às contas e separa os arquivos de cada cliente.' }],
+  title: computed(() => t('marketing.security.meta.title')),
+  meta: [{ name: 'description', content: computed(() => t('marketing.security.meta.description')) }],
 })
 
 const protections = [
   {
-    title: 'Acesso autenticado',
-    description: 'O login é validado pelo Amazon Cognito. As APIs do Cloud Seller verificam o token antes de acessar arquivos.',
+    title: 'marketing.security.p1.title',
+    description: 'marketing.security.p1.text',
     icon: 'shield' as const,
   },
   {
-    title: 'Arquivos separados por conta',
-    description: 'Cada conta usa um prefixo próprio no armazenamento. As operações de arquivo são limitadas a esse espaço.',
+    title: 'marketing.security.p2.title',
+    description: 'marketing.security.p2.text',
     icon: 'folder' as const,
   },
   {
-    title: 'Links temporários',
-    description: 'Os envios e downloads usam URLs pré-assinadas com validade limitada, em vez de credenciais AWS no navegador.',
+    title: 'marketing.security.p3.title',
+    description: 'marketing.security.p3.text',
     icon: 'clock' as const,
   },
 ]
@@ -28,32 +30,32 @@ const protections = [
     <SiteHeader />
 
     <section class="content-hero page-wrap">
-      <span class="eyebrow">PRIVACIDADE EM PRIMEIRO LUGAR</span>
-      <h1>Segurança pensada em <span>camadas.</span></h1>
-      <p>Autenticação, isolamento por conta e acesso temporário ajudam a proteger o caminho até seus arquivos.</p>
+      <span class="eyebrow">{{ t('marketing.security.hero.eyebrow') }}</span>
+      <h1>{{ t('marketing.security.hero.title1') }} <span>{{ t('marketing.security.hero.title2') }}</span></h1>
+      <p>{{ t('marketing.security.hero.text') }}</p>
     </section>
 
     <section class="content-section page-wrap" aria-labelledby="security-title">
       <div class="content-section-heading">
-        <span class="eyebrow">COMO PROTEGEMOS O ACESSO</span>
-        <h2 id="security-title">Controles no login e no armazenamento.</h2>
+        <span class="eyebrow">{{ t('marketing.security.section.eyebrow') }}</span>
+        <h2 id="security-title">{{ t('marketing.security.section.title') }}</h2>
       </div>
       <div class="info-grid">
         <article v-for="item in protections" :key="item.title" class="info-card">
           <span class="info-card-icon"><IconSymbol :name="item.icon" /></span>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.description }}</p>
+          <h3>{{ t(item.title) }}</h3>
+          <p>{{ t(item.description) }}</p>
         </article>
       </div>
     </section>
 
     <section class="content-note page-wrap security-note">
       <div>
-        <span class="eyebrow">SEU PAPEL TAMBÉM IMPORTA</span>
-        <h2>Cuide do acesso à sua conta.</h2>
-        <p>Use uma senha forte, não compartilhe códigos de confirmação e encerre a sessão em dispositivos compartilhados. O Cloud Seller não solicita sua senha por e-mail.</p>
+        <span class="eyebrow">{{ t('marketing.security.note.eyebrow') }}</span>
+        <h2>{{ t('marketing.security.note.title') }}</h2>
+        <p>{{ t('marketing.security.note.text') }}</p>
       </div>
-      <NuxtLink class="button button-outline" to="/contato">Falar com o Cloud Seller <IconSymbol name="arrow-right" /></NuxtLink>
+      <NuxtLink class="button button-outline" to="/contato">{{ t('marketing.security.note.cta') }} <IconSymbol name="arrow-right" /></NuxtLink>
     </section>
 
     <SiteFooter />

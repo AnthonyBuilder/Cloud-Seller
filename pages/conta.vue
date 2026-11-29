@@ -2,7 +2,9 @@
 import { getAuthError } from '~/utils/auth-errors'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
-useHead({ title: 'Minha conta - Cloud Seller' })
+const { t } = useT()
+
+useHead({ title: computed(() => t('auth.account.title')) })
 
 const loading = ref(true)
 const working = ref(false)
@@ -28,7 +30,7 @@ function handleError(caught: unknown, fallback: string) {
     void navigateTo('/login?reauth=1')
     return
   }
-  error.value = getAuthError(caught, fallback).message
+  error.value = getAuthError(caught, fallback, t).message
 }
 
 onMounted(async () => {
@@ -48,7 +50,7 @@ onMounted(async () => {
     const result = await $fetch<{ enabled: boolean }>('/api/account/mfa/status', { headers: authHeaders() })
     mfaEnabled.value = result.enabled
   } catch (caught) {
-    handleError(caught, 'Não foi possível carregar suas configurações de segurança.')
+    handleError(caught, t('auth.account.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -65,7 +67,7 @@ async function startSetup() {
     })
     code.value = ''
   } catch (caught) {
-    handleError(caught, 'Não foi possível iniciar a configuração.')
+    handleError(caught, t('auth.account.setupFailed'))
   } finally {
     working.value = false
   }
@@ -75,7 +77,7 @@ async function confirmSetup() {
   error.value = ''
   notice.value = ''
   if (!/^\d{6}$/.test(code.value.replace(/\s/g, ''))) {
-    error.value = 'Informe o código de 6 dígitos mostrado no aplicativo.'
+    error.value = t('auth.account.codeInvalid')
     return
   }
   working.value = true
@@ -88,9 +90,9 @@ async function confirmSetup() {
     mfaEnabled.value = true
     setup.value = null
     code.value = ''
-    notice.value = 'Verificação em duas etapas ativada. No próximo login, vamos pedir o código do aplicativo.'
+    notice.value = t('auth.account.enabledNotice')
   } catch (caught) {
-    handleError(caught, 'Não foi possível ativar a verificação.')
+    handleError(caught, t('auth.account.enableFailed'))
   } finally {
     working.value = false
   }
@@ -100,7 +102,7 @@ async function disableMfa() {
   error.value = ''
   notice.value = ''
   if (!password.value) {
-    error.value = 'Informe sua senha para desativar.'
+    error.value = t('auth.account.passwordRequired')
     return
   }
   working.value = true
@@ -113,9 +115,9 @@ async function disableMfa() {
     mfaEnabled.value = false
     disablePassword.value = false
     password.value = ''
-    notice.value = 'Verificação em duas etapas desativada.'
+    notice.value = t('auth.account.disabledNotice')
   } catch (caught) {
-    handleError(caught, 'Não foi possível desativar a verificação.')
+    handleError(caught, t('auth.account.disableFailed'))
   } finally {
     working.value = false
   }
@@ -133,47 +135,48 @@ function logout() {
 
 <template>
   <main class="auth-page account-page">
+    <LocaleSwitcher class="locale-switcher-floating" />
     <ThemeToggle class="theme-toggle-floating" />
-    <NuxtLink class="brand auth-brand" to="/dashboard" aria-label="Cloud Seller, meus arquivos">
+    <NuxtLink class="brand auth-brand" to="/dashboard" :aria-label="t('auth.account.homeAria')">
       <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
       <span>cloud seller<span class="brand-dot">.</span></span>
     </NuxtLink>
 
     <section class="auth-card account-card" aria-labelledby="account-title">
       <div>
-        <span class="eyebrow">MINHA CONTA</span>
-        <h1 id="account-title">Segurança e atalhos</h1>
+        <span class="eyebrow">{{ t('auth.account.eyebrow') }}</span>
+        <h1 id="account-title">{{ t('auth.account.h1') }}</h1>
         <p v-if="email">{{ email }}</p>
       </div>
 
       <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
       <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
-      <p v-if="loading" class="subscription-loading">Carregando...</p>
+      <p v-if="loading" class="subscription-loading">{{ t('auth.account.loading') }}</p>
 
       <template v-else>
         <section class="account-section" aria-labelledby="mfa-title">
-          <h2 id="mfa-title">Verificação em duas etapas</h2>
+          <h2 id="mfa-title">{{ t('auth.account.mfaTitle') }}</h2>
           <p class="account-status">
-            Status:
-            <strong :class="mfaEnabled ? 'account-on' : 'account-off'">{{ mfaEnabled ? 'ativada' : 'desativada' }}</strong>
+            {{ t('auth.account.status') }}
+            <strong :class="mfaEnabled ? 'account-on' : 'account-off'">{{ mfaEnabled ? t('auth.account.statusOn') : t('auth.account.statusOff') }}</strong>
           </p>
-          <p class="auth-hint">Além da senha, pedimos um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password). Protege seus arquivos mesmo se sua senha vazar.</p>
+          <p class="auth-hint">{{ t('auth.account.mfaHint') }}</p>
 
           <template v-if="!mfaEnabled && !setup">
             <button class="button button-primary" type="button" :disabled="working" @click="startSetup">
-              {{ working ? 'Gerando...' : 'Ativar verificação em duas etapas' }}
+              {{ working ? t('auth.account.generating') : t('auth.account.enable') }}
             </button>
           </template>
 
           <form v-if="setup" class="auth-form" @submit.prevent="confirmSetup">
             <ol class="account-steps">
-              <li>Abra seu aplicativo autenticador e adicione uma conta pela chave de configuração abaixo (ou toque no link, se estiver no celular).</li>
-              <li>Digite aqui o código de 6 dígitos que o aplicativo mostrar.</li>
+              <li>{{ t('auth.account.step1') }}</li>
+              <li>{{ t('auth.account.step2') }}</li>
             </ol>
-            <p class="account-secret" aria-label="Chave de configuração">{{ groupedSecret(setup.secret) }}</p>
-            <a class="text-link" :href="setup.otpauthUri">Abrir no aplicativo autenticador</a>
+            <p class="account-secret" :aria-label="t('auth.account.secretAria')">{{ groupedSecret(setup.secret) }}</p>
+            <a class="text-link" :href="setup.otpauthUri">{{ t('auth.account.openApp') }}</a>
             <label>
-              Código de 6 dígitos
+              {{ t('auth.account.codeLabel') }}
               <input
                 v-model="code"
                 type="text"
@@ -185,32 +188,32 @@ function logout() {
               />
             </label>
             <button class="button button-primary auth-submit" type="submit" :disabled="working">
-              {{ working ? 'Verificando...' : 'Confirmar e ativar' }}
+              {{ working ? t('auth.account.verifying') : t('auth.account.confirmEnable') }}
             </button>
-            <button class="auth-link-button" type="button" :disabled="working" @click="setup = null; code = ''">Cancelar</button>
+            <button class="auth-link-button" type="button" :disabled="working" @click="setup = null; code = ''">{{ t('auth.account.cancel') }}</button>
           </form>
 
           <template v-if="mfaEnabled">
-            <button v-if="!disablePassword" class="button button-outline" type="button" @click="disablePassword = true">Desativar</button>
+            <button v-if="!disablePassword" class="button button-outline" type="button" @click="disablePassword = true">{{ t('auth.account.disable') }}</button>
             <form v-else class="auth-form" @submit.prevent="disableMfa">
               <label>
-                Confirme sua senha
+                {{ t('auth.account.confirmPassword') }}
                 <input v-model="password" type="password" autocomplete="current-password" required />
               </label>
               <button class="button button-primary auth-submit" type="submit" :disabled="working">
-                {{ working ? 'Desativando...' : 'Desativar verificação' }}
+                {{ working ? t('auth.account.disabling') : t('auth.account.disableSubmit') }}
               </button>
-              <button class="auth-link-button" type="button" :disabled="working" @click="disablePassword = false; password = ''">Cancelar</button>
+              <button class="auth-link-button" type="button" :disabled="working" @click="disablePassword = false; password = ''">{{ t('auth.account.cancel') }}</button>
             </form>
           </template>
         </section>
 
-        <nav class="account-links" aria-label="Atalhos">
-          <NuxtLink to="/dashboard">Meus arquivos</NuxtLink>
-          <NuxtLink to="/trash">Lixeira</NuxtLink>
-          <NuxtLink to="/subscription">Plano e pagamento</NuxtLink>
-          <NuxtLink to="/backup">Baixar o app de backup</NuxtLink>
-          <button class="auth-link-button" type="button" @click="logout">Sair da conta</button>
+        <nav class="account-links" :aria-label="t('auth.account.shortcutsAria')">
+          <NuxtLink to="/dashboard">{{ t('auth.account.linkFiles') }}</NuxtLink>
+          <NuxtLink to="/trash">{{ t('auth.account.linkTrash') }}</NuxtLink>
+          <NuxtLink to="/subscription">{{ t('auth.account.linkBilling') }}</NuxtLink>
+          <NuxtLink to="/backup">{{ t('auth.account.linkBackup') }}</NuxtLink>
+          <button class="auth-link-button" type="button" @click="logout">{{ t('auth.account.logout') }}</button>
         </nav>
       </template>
     </section>

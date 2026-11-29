@@ -2,7 +2,9 @@
 import { getAuthError } from '~/utils/auth-errors'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
-useHead({ title: 'Entrar - Cloud Seller' })
+const { t } = useT()
+
+useHead({ title: computed(() => t('auth.login.title')) })
 
 const email = ref('')
 const password = ref('')
@@ -21,10 +23,10 @@ onMounted(async () => {
   const params = new URLSearchParams(window.location.search)
   const code = params.get('code')
   if (params.get('reauth') === '1') {
-    notice.value = 'Sua sessão expirou. Entre novamente para continuar.'
+    notice.value = t('auth.login.reauth')
   }
   if (params.get('registered') === '1') {
-    notice.value = 'Conta confirmada. Agora você já pode entrar.'
+    notice.value = t('auth.login.registered')
   }
 
   if (code) {
@@ -42,7 +44,7 @@ onMounted(async () => {
       }))
       navigateTo('/subscription')
     } catch (caught) {
-      error.value = 'Não foi possível concluir o login com AWS Cognito.'
+      error.value = t('auth.login.cognitoFailed')
     } finally {
       loading.value = false
     }
@@ -64,7 +66,7 @@ async function login() {
   const normalizedEmail = email.value.trim().toLowerCase()
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || !password.value) {
-    error.value = 'Informe um e-mail válido e sua senha.'
+    error.value = t('auth.login.invalidInput')
     return
   }
 
@@ -86,7 +88,7 @@ async function login() {
     password.value = ''
     await navigateTo('/subscription')
   } catch (caught) {
-    const apiError = getAuthError(caught, 'Não foi possível entrar. Tente novamente.')
+    const apiError = getAuthError(caught, t('auth.login.failed'), t)
     error.value = apiError.message
     confirmationRequired.value = apiError.code === 'USER_NOT_CONFIRMED'
   } finally {
@@ -108,7 +110,7 @@ async function submitMfa() {
   notice.value = ''
   const code = mfaCode.value.replace(/\s/g, '')
   if (!/^\d{6}$/.test(code)) {
-    error.value = 'Informe o código de 6 dígitos do aplicativo autenticador.'
+    error.value = t('auth.login.mfaInvalid')
     return
   }
 
@@ -124,7 +126,7 @@ async function submitMfa() {
     mfaCode.value = ''
     await navigateTo('/subscription')
   } catch (caught) {
-    const apiError = getAuthError(caught, 'Não foi possível validar o código. Tente novamente.')
+    const apiError = getAuthError(caught, t('auth.login.mfaFailed'), t)
     error.value = apiError.message
     if (isUnauthorizedError(caught)) {
       mode.value = 'login'
@@ -145,9 +147,9 @@ async function requestPasswordReset() {
       body: { email: email.value.trim().toLowerCase() },
     })
     mode.value = 'reset'
-    notice.value = 'Se houver uma conta confirmada com esse e-mail, enviaremos um código para redefinir a senha.'
+    notice.value = t('auth.login.forgotSent')
   } catch (caught) {
-    error.value = getAuthError(caught, 'Não foi possível solicitar a redefinição. Tente novamente.').message
+    error.value = getAuthError(caught, t('auth.login.forgotFailed'), t).message
   } finally {
     loading.value = false
   }
@@ -158,11 +160,11 @@ async function resetPassword() {
   notice.value = ''
 
   if (!/^\d{6}$/.test(resetCode.value.trim())) {
-    error.value = 'Informe o código de redefinição de 6 dígitos.'
+    error.value = t('auth.login.resetCodeInvalid')
     return
   }
   if (newPassword.value.length < 12 || !/[A-Z]/.test(newPassword.value) || !/[a-z]/.test(newPassword.value) || !/[0-9]/.test(newPassword.value)) {
-    error.value = 'Use pelo menos 12 caracteres, com letras maiúsculas, minúsculas e números.'
+    error.value = t('auth.password.rules')
     return
   }
 
@@ -180,9 +182,9 @@ async function resetPassword() {
     newPassword.value = ''
     resetCode.value = ''
     mode.value = 'login'
-    notice.value = 'Senha redefinida. Entre com sua nova senha.'
+    notice.value = t('auth.login.resetDone')
   } catch (caught) {
-    error.value = getAuthError(caught, 'Não foi possível redefinir a senha. Confira os dados e tente novamente.').message
+    error.value = getAuthError(caught, t('auth.login.resetFailed'), t).message
   } finally {
     loading.value = false
   }
@@ -191,8 +193,9 @@ async function resetPassword() {
 
 <template>
   <main class="auth-page">
+    <LocaleSwitcher class="locale-switcher-floating" />
     <ThemeToggle class="theme-toggle-floating" />
-    <a class="brand auth-brand" href="/" aria-label="Cloud Seller, início">
+    <a class="brand auth-brand" href="/" :aria-label="t('auth.brand.aria')">
       <span class="brand-mark" aria-hidden="true">
         <IconSymbol name="cloud-upload" />
       </span>
@@ -201,18 +204,12 @@ async function resetPassword() {
 
     <section class="auth-card" aria-labelledby="login-title">
       <div>
-        <span class="eyebrow">SUA NUVEM</span>
+        <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
         <h1 id="login-title">
-          {{ mode === 'login' ? 'Bem-vindo de volta' : mode === 'mfa' ? 'Verificação em duas etapas' : mode === 'forgot' ? 'Recupere sua senha' : 'Redefina sua senha' }}
+          {{ t(`auth.login.h1.${mode}`) }}
         </h1>
         <p>
-          {{ mode === 'login'
-            ? 'Entre para acessar seus arquivos.'
-            : mode === 'mfa'
-              ? 'Digite o código de 6 dígitos do seu aplicativo autenticador.'
-              : mode === 'forgot'
-              ? 'Enviaremos um código ao e-mail da sua conta.'
-              : 'Digite o código recebido e escolha uma nova senha.' }}
+          {{ t(`auth.login.p.${mode}`) }}
         </p>
       </div>
 
@@ -221,11 +218,11 @@ async function resetPassword() {
 
       <form v-if="mode === 'login'" class="auth-form" @submit.prevent="login">
         <label>
-          E-mail
+          {{ t('auth.field.email') }}
           <input
             v-model="email"
             type="email"
-            placeholder="voce@email.com"
+            :placeholder="t('auth.field.emailPlaceholder')"
             autocomplete="username"
             autocapitalize="off"
             maxlength="254"
@@ -233,12 +230,12 @@ async function resetPassword() {
           />
         </label>
         <label>
-          Senha
+          {{ t('auth.field.password') }}
           <span class="auth-password-field">
             <input
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="Digite sua senha"
+              :placeholder="t('auth.login.passwordPlaceholder')"
               autocomplete="current-password"
               required
             />
@@ -248,22 +245,22 @@ async function resetPassword() {
               :aria-pressed="showPassword"
               @click="showPassword = !showPassword"
             >
-              {{ showPassword ? 'Ocultar' : 'Mostrar' }}
+              {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
             </button>
           </span>
         </label>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Entrando...' : 'Entrar na minha nuvem' }}
+          {{ loading ? t('auth.login.submitLoading') : t('auth.login.submit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
         <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''; confirmationRequired = false">
-          Esqueci minha senha
+          {{ t('auth.login.forgotLink') }}
         </button>
       </form>
 
       <form v-else-if="mode === 'mfa'" class="auth-form" @submit.prevent="submitMfa">
         <label>
-          Código do aplicativo autenticador
+          {{ t('auth.login.mfaCodeLabel') }}
           <input
             v-model="mfaCode"
             type="text"
@@ -275,21 +272,21 @@ async function resetPassword() {
           />
         </label>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Verificando...' : 'Confirmar e entrar' }}
+          {{ loading ? t('auth.login.mfaLoading') : t('auth.login.mfaSubmit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
         <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''; mfaSession = ''">
-          Voltar para entrar
+          {{ t('auth.login.back') }}
         </button>
       </form>
 
       <form v-else-if="mode === 'forgot'" class="auth-form" @submit.prevent="requestPasswordReset">
         <label>
-          E-mail
+          {{ t('auth.field.email') }}
           <input
             v-model="email"
             type="email"
-            placeholder="voce@email.com"
+            :placeholder="t('auth.field.emailPlaceholder')"
             autocomplete="email"
             autocapitalize="off"
             maxlength="254"
@@ -297,21 +294,21 @@ async function resetPassword() {
           />
         </label>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Enviando...' : 'Enviar código' }}
+          {{ loading ? t('auth.login.forgotLoading') : t('auth.login.forgotSubmit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
         <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''">
-          Voltar para entrar
+          {{ t('auth.login.back') }}
         </button>
       </form>
 
       <form v-else class="auth-form" @submit.prevent="resetPassword">
         <label>
-          E-mail
+          {{ t('auth.field.email') }}
           <input v-model="email" type="email" autocomplete="email" maxlength="254" required />
         </label>
         <label>
-          Código de redefinição
+          {{ t('auth.login.resetCodeLabel') }}
           <input
             v-model="resetCode"
             type="text"
@@ -324,12 +321,12 @@ async function resetPassword() {
           />
         </label>
         <label>
-          Nova senha
+          {{ t('auth.login.newPassword') }}
           <span class="auth-password-field">
             <input
               v-model="newPassword"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="Crie uma nova senha"
+              :placeholder="t('auth.login.newPasswordPlaceholder')"
               autocomplete="new-password"
               minlength="12"
               required
@@ -340,13 +337,13 @@ async function resetPassword() {
               :aria-pressed="showPassword"
               @click="showPassword = !showPassword"
             >
-              {{ showPassword ? 'Ocultar' : 'Mostrar' }}
+              {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
             </button>
           </span>
         </label>
-        <p class="auth-hint">Use pelo menos 12 caracteres, incluindo letras maiúsculas, minúsculas e números.</p>
+        <p class="auth-hint">{{ t('auth.password.hint') }}</p>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Redefinindo...' : 'Salvar nova senha' }}
+          {{ loading ? t('auth.login.resetLoading') : t('auth.login.resetSubmit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
       </form>
@@ -356,21 +353,21 @@ async function resetPassword() {
           class="auth-link"
           :to="{ path: '/register', query: { confirm: '1', email: email.trim().toLowerCase() } }"
         >
-          Confirmar meu e-mail
+          {{ t('auth.login.confirmEmail') }}
         </NuxtLink>
       </p>
 
       <p v-if="mode === 'login'" class="auth-switch">
-        Ainda não tem uma conta?
-        <NuxtLink class="auth-link" to="/register">Criar conta</NuxtLink>
+        {{ t('auth.login.noAccount') }}
+        <NuxtLink class="auth-link" to="/register">{{ t('auth.login.createAccount') }}</NuxtLink>
       </p>
       <p v-else-if="mode === 'reset'" class="auth-switch">
         <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''">
-          Solicitar outro código
+          {{ t('auth.login.anotherCode') }}
         </button>
       </p>
     </section>
 
-    <p class="auth-footer">© 2026 Cloud Seller</p>
+    <p class="auth-footer">{{ t('auth.footer') }}</p>
   </main>
 </template>

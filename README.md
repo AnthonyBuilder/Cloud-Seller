@@ -70,7 +70,7 @@ conversão de câmbio ao vivo.
 (teste antes de divulgar; veja `docs/OPERACAO.md`).
 
 **Moeda automática:** a moeda segue o país do visitante (header `x-vercel-ip-country` da Vercel):
-Brasil → BRL (Mercado Pago); zona do euro → EUR, se `NUXT_PUBLIC_ENABLE_EUR=true`; demais países → USD
+Brasil → BRL (Mercado Pago, site em pt-BR); Europa (UE, EEE, Reino Unido, Suíça…) → EUR (Stripe, site em inglês europeu); demais países → USD (Stripe, inglês EUA). O país vem do header `x-vercel-ip-country`; o visitante pode trocar idioma e moeda manualmente (cookies `cs_locale` e `cs_currency`). Textos em `locales/`
 (Stripe). Sem país, o idioma `pt-BR` do navegador usa BRL. O visitante pode trocar a moeda no seletor
 (gravada no cookie `cs_currency`). A moeda define o meio de pagamento no checkout. Para testar
 localmente, envie o header, por exemplo `curl -H "x-vercel-ip-country: US" http://localhost:3000`.

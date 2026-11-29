@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
 
-useHead({ title: 'Criar conta - Cloud Seller' })
+const { t } = useT()
+
+useHead({ title: computed(() => t('auth.register.title')) })
 
 const route = useRoute()
 const email = ref('')
@@ -17,11 +19,11 @@ const loading = ref(false)
 if (route.query.confirm === '1' && typeof route.query.email === 'string') {
   email.value = route.query.email.trim().toLowerCase()
   step.value = 'confirm'
-  notice.value = 'Confirme seu e-mail para acessar sua conta.'
+  notice.value = t('auth.register.confirmNotice')
 }
 
 function showError(caught: unknown, fallback: string) {
-  const apiError = getAuthError(caught, fallback)
+  const apiError = getAuthError(caught, fallback, t)
   error.value = apiError.message
 }
 
@@ -31,12 +33,12 @@ async function createAccount() {
   const normalizedEmail = email.value.trim().toLowerCase()
 
   if (password.value.length < 12 || !/[A-Z]/.test(password.value) || !/[a-z]/.test(password.value) || !/[0-9]/.test(password.value)) {
-    error.value = 'Use pelo menos 12 caracteres, com letras maiúsculas, minúsculas e números.'
+    error.value = t('auth.password.rules')
     return
   }
 
   if (!acceptTerms.value) {
-    error.value = 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.'
+    error.value = t('auth.register.acceptRequired')
     return
   }
 
@@ -53,9 +55,9 @@ async function createAccount() {
       await navigateTo('/login?registered=1')
       return
     }
-    notice.value = `Enviamos um código de confirmação para ${result.destination}.`
+    notice.value = t('auth.register.codeSent', { destination: result.destination })
   } catch (caught) {
-    showError(caught, 'Não foi possível criar a conta. Tente novamente.')
+    showError(caught, t('auth.register.createFailed'))
   } finally {
     loading.value = false
   }
@@ -73,7 +75,7 @@ async function confirmAccount() {
     })
     await navigateTo('/login?registered=1')
   } catch (caught) {
-    showError(caught, 'Não foi possível confirmar a conta. Confira o código e tente novamente.')
+    showError(caught, t('auth.register.confirmFailed'))
   } finally {
     loading.value = false
   }
@@ -89,9 +91,9 @@ async function resendCode() {
       method: 'POST',
       body: { email: email.value.trim().toLowerCase() },
     })
-    notice.value = `Enviamos um novo código para ${result.destination}.`
+    notice.value = t('auth.register.newCodeSent', { destination: result.destination })
   } catch (caught) {
-    showError(caught, 'Não foi possível enviar outro código. Tente novamente.')
+    showError(caught, t('auth.register.resendFailed'))
   } finally {
     loading.value = false
   }
@@ -100,8 +102,9 @@ async function resendCode() {
 
 <template>
   <main class="auth-page">
+    <LocaleSwitcher class="locale-switcher-floating" />
     <ThemeToggle class="theme-toggle-floating" />
-    <NuxtLink class="brand auth-brand" to="/" aria-label="Cloud Seller, início">
+    <NuxtLink class="brand auth-brand" to="/" :aria-label="t('auth.brand.aria')">
       <span class="brand-mark" aria-hidden="true">
         <IconSymbol name="cloud-upload" />
       </span>
@@ -110,9 +113,9 @@ async function resendCode() {
 
     <section class="auth-card" aria-labelledby="register-title">
       <div>
-        <span class="eyebrow">SUA NUVEM</span>
-        <h1 id="register-title">{{ step === 'signup' ? 'Crie sua conta' : 'Confirme seu e-mail' }}</h1>
-        <p>{{ step === 'signup' ? 'Comece a guardar seus arquivos com segurança.' : 'Digite o código enviado para confirmar a conta.' }}</p>
+        <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
+        <h1 id="register-title">{{ t(`auth.register.h1.${step}`) }}</h1>
+        <p>{{ t(`auth.register.p.${step}`) }}</p>
       </div>
 
       <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
@@ -120,11 +123,11 @@ async function resendCode() {
 
       <form v-if="step === 'signup'" class="auth-form" @submit.prevent="createAccount">
         <label>
-          E-mail
+          {{ t('auth.field.email') }}
           <input
             v-model="email"
             type="email"
-            placeholder="voce@email.com"
+            :placeholder="t('auth.field.emailPlaceholder')"
             autocomplete="email"
             autocapitalize="off"
             maxlength="254"
@@ -132,12 +135,12 @@ async function resendCode() {
           />
         </label>
         <label>
-          Senha
+          {{ t('auth.field.password') }}
           <span class="auth-password-field">
             <input
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="Crie uma senha"
+              :placeholder="t('auth.register.passwordPlaceholder')"
               autocomplete="new-password"
               minlength="12"
               required
@@ -148,27 +151,27 @@ async function resendCode() {
               :aria-pressed="showPassword"
               @click="showPassword = !showPassword"
             >
-              {{ showPassword ? 'Ocultar' : 'Mostrar' }}
+              {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
             </button>
           </span>
         </label>
-        <p class="auth-hint">Use pelo menos 12 caracteres, incluindo letras maiúsculas, minúsculas e números.</p>
+        <p class="auth-hint">{{ t('auth.password.hint') }}</p>
         <label class="auth-consent">
           <input v-model="acceptTerms" type="checkbox" required />
           <span>
-            Li e aceito os <NuxtLink to="/termos" target="_blank">Termos de Uso</NuxtLink>
-            e a <NuxtLink to="/privacidade" target="_blank">Política de Privacidade</NuxtLink>.
+            {{ t('auth.register.consentPre') }} <NuxtLink to="/termos" target="_blank">{{ t('auth.register.consentTerms') }}</NuxtLink>
+            {{ t('auth.register.consentMid') }} <NuxtLink to="/privacidade" target="_blank">{{ t('auth.register.consentPrivacy') }}</NuxtLink>{{ t('auth.register.consentEnd') }}
           </span>
         </label>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Criando conta...' : 'Criar conta' }}
+          {{ loading ? t('auth.register.submitLoading') : t('auth.register.submit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
       </form>
 
       <form v-else class="auth-form" @submit.prevent="confirmAccount">
         <label>
-          Código de confirmação
+          {{ t('auth.register.codeLabel') }}
           <input
             v-model="confirmationCode"
             type="text"
@@ -181,20 +184,20 @@ async function resendCode() {
           />
         </label>
         <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? 'Confirmando...' : 'Confirmar conta' }}
+          {{ loading ? t('auth.register.confirmLoading') : t('auth.register.confirmSubmit') }}
           <IconSymbol v-if="!loading" name="arrow-right" />
         </button>
         <button class="auth-link-button" type="button" :disabled="loading" @click="resendCode">
-          Não recebeu o código? Enviar novamente
+          {{ t('auth.register.resend') }}
         </button>
       </form>
 
       <p class="auth-switch">
-        Já tem uma conta?
-        <NuxtLink class="auth-link" to="/login">Entrar</NuxtLink>
+        {{ t('auth.register.haveAccount') }}
+        <NuxtLink class="auth-link" to="/login">{{ t('auth.register.signIn') }}</NuxtLink>
       </p>
     </section>
 
-    <p class="auth-footer">© 2026 Cloud Seller</p>
+    <p class="auth-footer">{{ t('auth.footer') }}</p>
   </main>
 </template>

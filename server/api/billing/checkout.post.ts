@@ -1,5 +1,6 @@
 import Stripe from 'stripe'
 import { enabledCurrencies, isCurrency, providerForCurrency } from '../../../utils/currency'
+import { isLocale, stripeLocaleFor } from '../../../utils/locale'
 import { getPlanPriceCents, isBillingInterval } from '../../../utils/plan-catalog'
 import { createMercadoPagoPreapproval } from '../../utils/mercadopago'
 import type { PaymentProvider } from '../../utils/subscriptions'
@@ -7,7 +8,8 @@ import { saveMercadoPagoCheckout, saveStripeCheckoutSession } from '../../utils/
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readBody<{ planId?: unknown; currency?: unknown; interval?: unknown; provider?: unknown }>(event)
+  const body = await readBody<{ planId?: unknown; currency?: unknown; interval?: unknown; provider?: unknown; locale?: unknown }>(event)
+  const uiLocale = isLocale(body.locale) ? body.locale : 'pt-BR'
   const plan = findStoragePlan(body.planId)
   if (!plan) {
     throw createError({ statusCode: 400, message: 'Choose a valid storage plan' })
@@ -16,7 +18,7 @@ export default defineEventHandler(async (event) => {
   // A moeda define o meio de pagamento: BRL -> Mercado Pago; USD/EUR -> Stripe.
   // Clientes antigos que ainda enviam apenas "provider" continuam funcionando (mercadopago=BRL, stripe=USD).
   const config = useRuntimeConfig()
-  const allowedCurrencies = enabledCurrencies(String(config.public.enableEur) === 'true')
+  const allowedCurrencies = enabledCurrencies(String(config.public.enableEur) !== 'false')
   const requestedCurrency = body.currency
     ?? (body.provider === 'mercadopago' ? 'BRL' : 'USD')
   if (!isCurrency(requestedCurrency) || !allowedCurrencies.includes(requestedCurrency)) {
@@ -82,6 +84,7 @@ export default defineEventHandler(async (event) => {
       planId: plan.id,
       paymentProvider: 'mercadopago',
       billingInterval: interval,
+      currency,
     })
     const preapproval = await createMercadoPagoPreapproval({
       reason: `Cloud Seller ${plan.name} - ${plan.storage}${interval === 'year' ? ' (anual)' : ''}`,
@@ -112,6 +115,7 @@ export default defineEventHandler(async (event) => {
     && existing.status === 'incomplete'
     && existing.stripeCheckoutSessionId
     && (existing.billingInterval || 'month') === interval
+    && (existing.currency || 'USD') === currency
   ) {
     const pendingSession = await stripe.checkout.sessions.retrieve(existing.stripeCheckoutSessionId)
     if (pendingSession.status === 'open' && pendingSession.url) {
@@ -128,9 +132,21 @@ export default defineEventHandler(async (event) => {
     paymentProvider: 'stripe',
     stripeCustomerId: existing?.stripeCustomerId,
     billingInterval: interval,
+    currency,
   })
+  // IVA/VAT: com STRIPE_AUTOMATIC_TAX=true (e o Stripe Tax configurado), o imposto é calculado no checkout.
+  // Em EUR, coletamos o endereço de cobrança (necessário para o cálculo) e o número de IVA de empresas.
+  const automaticTax = process.env.STRIPE_AUTOMATIC_TAX === 'true'
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
+    locale: stripeLocaleFor(uiLocale),
+    ...(automaticTax ? { automatic_tax: { enabled: true } } : {}),
+    ...(currency === 'EUR' || automaticTax ? { billing_address_collection: 'required' as const } : {}),
+    ...(currency === 'EUR' ? { tax_id_collection: { enabled: true } } : {}),
+    // Com cliente já existente, o Stripe exige permissão para atualizar nome/endereço (IVA e coleta de tax id).
+    ...(existing?.stripeCustomerId && (currency === 'EUR' || automaticTax)
+      ? { customer_update: { name: 'auto' as const, address: 'auto' as const } }
+      : {}),
     client_reference_id: user.sub,
     ...(existing?.stripeCustomerId
       ? { customer: existing.stripeCustomerId }
@@ -142,7 +158,7 @@ export default defineEventHandler(async (event) => {
         unit_amount: priceCents,
         recurring: { interval },
         product_data: {
-          name: `Cloud Seller ${plan.name}${interval === 'year' ? ' (anual)' : ''}`,
+          name: `Cloud Seller ${plan.name}${interval === 'year' ? (uiLocale === 'pt-BR' ? ' (anual)' : ' (annual)') : ''}`,
           description: `${plan.storage} of private cloud storage`,
         },
       },

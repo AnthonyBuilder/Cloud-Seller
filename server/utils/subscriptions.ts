@@ -2,7 +2,7 @@ import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { getFileCategory, type FileCategory } from '../../utils/file-types'
-import { buildPlanCatalog, resolvePriceBook, type BillingInterval, type CatalogPlan } from '../../utils/plan-catalog'
+import { buildPlanCatalog, resolvePriceBook, type BillingInterval, type CatalogPlan, type Currency } from '../../utils/plan-catalog'
 
 // Preços e cotas ficam em utils/plan-catalog.ts (fonte única, também usada na home).
 // O livro de preços ativo vem de NUXT_PUBLIC_PRICE_BOOK (o mesmo valor que a home usa).
@@ -30,6 +30,7 @@ export type SubscriptionRecord = {
   currentPeriodEnd?: number
   cancelAtPeriodEnd?: boolean
   billingInterval?: BillingInterval
+  currency?: Currency
   pendingUploadKey?: string
   pendingUploadBytes?: number
   pendingUploadExpiresAt?: number
@@ -215,15 +216,17 @@ export async function updateSubscriptionBilling(
     cancelAtPeriodEnd?: boolean
     // Só é gravado quando informado (checkout); os webhooks preservam o valor existente.
     billingInterval?: BillingInterval
+    currency?: Currency
   },
 ) {
   await getDocumentClient().send(new UpdateCommand({
     TableName: getTableName(),
     Key: { userId },
-    UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}`,
+    UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}${values.currency ? ', currency = :currency' : ''}`,
     ExpressionAttributeNames: { '#status': 'status' },
     ExpressionAttributeValues: {
       ...(values.billingInterval ? { ':billingInterval': values.billingInterval } : {}),
+      ...(values.currency ? { ':currency': values.currency } : {}),
       ':status': values.status,
       ':planId': values.planId,
       ':paymentProvider': values.paymentProvider || 'stripe',

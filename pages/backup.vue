@@ -1,7 +1,9 @@
 <script setup lang="ts">
+const { t } = useT()
+
 useHead({
-  title: 'App de backup automático - Cloud Seller',
-  meta: [{ name: 'description', content: 'Instale o app do Cloud Seller e faça backup automático das suas pastas durante a noite, sem precisar lembrar.' }],
+  title: computed(() => t('marketing.backup.meta.title')),
+  meta: [{ name: 'description', content: computed(() => t('marketing.backup.meta.description')) }],
 })
 
 const config = useRuntimeConfig()
@@ -9,9 +11,9 @@ const base = String(config.public.desktopDownloadBase).replace(/\/$/, '')
 const releasesUrl = String(config.public.desktopReleasesUrl)
 
 const downloads = [
-  { os: 'Windows', detail: 'Windows 10 ou 11', file: 'Cloud-Seller-Backup-Setup.exe', note: 'Instalador (.exe)' },
-  { os: 'macOS', detail: 'Intel e Apple Silicon', file: 'Cloud-Seller-Backup.dmg', note: 'Imagem de disco (.dmg)' },
-  { os: 'Linux', detail: 'Distribuições com AppImage', file: 'Cloud-Seller-Backup.AppImage', note: 'AppImage' },
+  { os: 'Windows', detail: 'marketing.backup.os.windows.detail', file: 'Cloud-Seller-Backup-Setup.exe', note: 'marketing.backup.os.windows.note' },
+  { os: 'macOS', detail: 'marketing.backup.os.macos.detail', file: 'Cloud-Seller-Backup.dmg', note: 'marketing.backup.os.macos.note' },
+  { os: 'Linux', detail: 'marketing.backup.os.linux.detail', file: 'Cloud-Seller-Backup.AppImage', note: 'marketing.backup.os.linux.note' },
 ].map(item => ({ ...item, href: `${base}/${item.file}` }))
 </script>
 
@@ -20,64 +22,63 @@ const downloads = [
     <SiteHeader />
 
     <section class="content-hero page-wrap">
-      <span class="eyebrow">APP DE BACKUP</span>
-      <h1>Backup automático, <span>enquanto você dorme.</span></h1>
-      <p>Escolha as pastas uma vez. O app envia o que mudou para a sua nuvem toda noite, guarda versões antigas e deixa você restaurar quando precisar.</p>
+      <span class="eyebrow">{{ t('marketing.backup.hero.eyebrow') }}</span>
+      <h1>{{ t('marketing.backup.hero.title1') }} <span>{{ t('marketing.backup.hero.title2') }}</span></h1>
+      <p>{{ t('marketing.backup.hero.text') }}</p>
     </section>
 
     <section class="backup-downloads page-wrap" aria-labelledby="download-title">
-      <h2 id="download-title" class="sr-only">Baixar o aplicativo</h2>
+      <h2 id="download-title" class="sr-only">{{ t('marketing.backup.download.title') }}</h2>
       <article v-for="item in downloads" :key="item.os" class="backup-download-card">
         <h3>{{ item.os }}</h3>
-        <p>{{ item.detail }}</p>
+        <p>{{ t(item.detail) }}</p>
         <a class="button button-primary" :href="item.href" rel="noopener">
-          Baixar para {{ item.os }} <IconSymbol name="arrow-right" />
+          {{ t('marketing.backup.download.cta', { os: item.os }) }} <IconSymbol name="arrow-right" />
         </a>
-        <small>{{ item.note }}</small>
+        <small>{{ t(item.note) }}</small>
       </article>
     </section>
     <p class="backup-all page-wrap">
-      Precisa de outra versão? <a :href="releasesUrl" rel="noopener">Veja todas as versões</a>.
+      {{ t('marketing.backup.all.question') }} <a :href="releasesUrl" rel="noopener">{{ t('marketing.backup.all.link') }}</a>.
     </p>
 
     <section class="backup-steps page-wrap" aria-labelledby="steps-title">
-      <h2 id="steps-title">Como configurar em 3 minutos</h2>
+      <h2 id="steps-title">{{ t('marketing.backup.setup.title') }}</h2>
       <ol>
-        <li><strong>Instale e abra o app.</strong> Ele fica na bandeja do sistema e inicia junto com o computador.</li>
-        <li><strong>Entre com sua conta Cloud Seller.</strong> Se você ativou a verificação em duas etapas, ela será pedida nesse login.</li>
-        <li><strong>Adicione as pastas</strong> que quer proteger (Documentos, Fotos, projetos...) e confira o horário do backup noturno. O padrão é 02:00.</li>
+        <li><strong>{{ t('marketing.backup.setup.1.lead') }}</strong> {{ t('marketing.backup.setup.1.text') }}</li>
+        <li><strong>{{ t('marketing.backup.setup.2.lead') }}</strong> {{ t('marketing.backup.setup.2.text') }}</li>
+        <li><strong>{{ t('marketing.backup.setup.3.lead') }}</strong> {{ t('marketing.backup.setup.3.text') }}</li>
       </ol>
     </section>
 
     <section class="backup-details page-wrap" aria-labelledby="details-title">
-      <h2 id="details-title">O que acontece no seu backup</h2>
+      <h2 id="details-title">{{ t('marketing.backup.details.title') }}</h2>
       <ul>
-        <li><strong>Durante o dia:</strong> arquivos novos ou alterados são enviados logo depois de salvos (opcional).</li>
-        <li><strong>Toda noite:</strong> o app confere todas as pastas, envia o que mudou e guarda uma versão diária dos arquivos alterados.</li>
-        <li><strong>Histórico:</strong> as versões antigas são mantidas por 30 dias por padrão (você ajusta de 7 a 365 dias) e depois removidas automaticamente.</li>
-        <li><strong>Restaurar:</strong> abra o app, escolha os arquivos e a pasta de destino. A estrutura original é preservada.</li>
-        <li><strong>Computador desligado de madrugada?</strong> O backup roda assim que ele ligar e o app abrir.</li>
+        <li><strong>{{ t('marketing.backup.details.day.lead') }}</strong> {{ t('marketing.backup.details.day.text') }}</li>
+        <li><strong>{{ t('marketing.backup.details.night.lead') }}</strong> {{ t('marketing.backup.details.night.text') }}</li>
+        <li><strong>{{ t('marketing.backup.details.history.lead') }}</strong> {{ t('marketing.backup.details.history.text') }}</li>
+        <li><strong>{{ t('marketing.backup.details.restore.lead') }}</strong> {{ t('marketing.backup.details.restore.text') }}</li>
+        <li><strong>{{ t('marketing.backup.details.off.lead') }}</strong> {{ t('marketing.backup.details.off.text') }}</li>
       </ul>
       <p class="backup-note">
-        O backup usa o espaço do seu plano: a cópia atual e as versões do histórico contam na cota. Arquivos apagados do computador continuam na cópia da nuvem.
+        {{ t('marketing.backup.details.note') }}
       </p>
     </section>
 
     <section class="backup-details page-wrap" aria-labelledby="warning-title">
-      <h2 id="warning-title">Aviso de segurança ao instalar</h2>
+      <h2 id="warning-title">{{ t('marketing.backup.warning.title') }}</h2>
       <p>
-        Se o Windows (SmartScreen) ou o macOS (Gatekeeper) avisar que o aplicativo não foi reconhecido, é porque a assinatura digital do instalador ainda não foi emitida.
-        Baixe apenas desta página. No Windows, clique em "Mais informações" e depois em "Executar assim mesmo". No macOS, abra com clique direito e escolha "Abrir".
+        {{ t('marketing.backup.warning.text') }}
       </p>
     </section>
 
     <section class="content-note page-wrap">
       <div>
-        <span class="eyebrow">AINDA NÃO TEM CONTA?</span>
-        <h2>Comece com o teste gratuito.</h2>
-        <p>Crie sua conta e conheça o armazenamento antes de assinar.</p>
+        <span class="eyebrow">{{ t('marketing.backup.note.eyebrow') }}</span>
+        <h2>{{ t('marketing.backup.note.title') }}</h2>
+        <p>{{ t('marketing.backup.note.text') }}</p>
       </div>
-      <NuxtLink class="button button-primary" to="/register">Criar conta <IconSymbol name="arrow-right" /></NuxtLink>
+      <NuxtLink class="button button-primary" to="/register">{{ t('marketing.backup.note.cta') }} <IconSymbol name="arrow-right" /></NuxtLink>
     </section>
 
     <SiteFooter />

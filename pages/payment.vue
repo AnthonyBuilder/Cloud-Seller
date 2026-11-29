@@ -2,7 +2,8 @@
 import { getAuthError } from '~/utils/auth-errors'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
-useHead({ title: 'Pagamento seguro - Cloud Seller' })
+const { t, locale } = useT()
+useHead({ title: () => t('billing.title.payment') })
 
 const route = useRoute()
 
@@ -23,6 +24,7 @@ type Subscription = {
   planId: string
   status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
   paymentProvider?: 'stripe' | 'mercadopago'
+  currency?: 'BRL' | 'USD' | 'EUR'
 }
 
 type PaymentProvider = 'stripe' | 'mercadopago'
@@ -58,8 +60,11 @@ const lockedProvider = computed<PaymentProvider | null>(() => {
   if (!current?.paymentProvider) return null
   return ['active', 'incomplete', 'past_due'].includes(current.status) ? current.paymentProvider : null
 })
-const effectiveCurrency = computed(() =>
-  lockedProvider.value ? currencyForProvider(lockedProvider.value) : currency.value,
+// Moeda real da assinatura (gravada no checkout); assinaturas antigas: moeda do provedor.
+const effectiveCurrency = computed<'BRL' | 'USD' | 'EUR'>(() =>
+  lockedProvider.value
+    ? subscription.value?.currency || currencyForProvider(lockedProvider.value)
+    : currency.value,
 )
 const selectedProvider = computed<PaymentProvider>(() => providerForCurrency(effectiveCurrency.value))
 
@@ -74,7 +79,17 @@ const effectiveInterval = computed<'month' | 'year'>(() => {
 })
 
 function priceFor(plan: Plan, option: 'BRL' | 'USD' | 'EUR') {
-  return formatMoney(getPlanPriceCents(plan, option, effectiveInterval.value), option)
+  return formatMoney(getPlanPriceCents(plan, option, effectiveInterval.value), option, locale.value)
+}
+
+function planName(plan: { id: string; name: string }) {
+  const key = `billing.plan.${plan.id}`
+  const label = t(key)
+  return label === key ? plan.name : label
+}
+
+function providerName(provider: PaymentProvider) {
+  return provider === 'mercadopago' ? 'Mercado Pago' : 'Stripe'
 }
 
 const selectedPrice = computed(() =>
@@ -122,9 +137,9 @@ onMounted(async () => {
 
   const returnedFromMercadoPago = route.query.provider === 'mercadopago'
   if (route.query.checkout === 'success' || returnedFromMercadoPago) {
-    notice.value = 'Pagamento recebido. Estamos confirmando sua assinatura...'
+    notice.value = t('billing.pay.received')
   } else if (route.query.checkout === 'cancelled') {
-    notice.value = 'O pagamento foi cancelado. Nenhuma cobrança foi concluída.'
+    notice.value = t('billing.pay.cancelled')
   }
 
   try {
@@ -141,15 +156,15 @@ onMounted(async () => {
       }
       notice.value = subscription.value?.status === 'active'
         && subscription.value.paymentProvider === selectedProvider.value
-        ? 'Pagamento confirmado. Seu armazenamento está pronto.'
-        : 'Pagamento recebido. A confirmação ainda está sendo processada; atualize o status em instantes.'
+        ? t('billing.pay.confirmed')
+        : t('billing.pay.processing')
     }
 
     if (!selectedPlan.value && !requestedPlanId.value && !subscription.value) {
       await navigateTo('/subscription')
     }
   } catch (caught) {
-    handleRequestError(caught, 'Não foi possível carregar os dados do pagamento.')
+    handleRequestError(caught, t('billing.pay.errLoad'))
   } finally {
     loading.value = false
   }
@@ -169,11 +184,16 @@ async function startCheckout() {
     const result = await $fetch<{ url: string }>('/api/billing/checkout', {
       method: 'POST',
       headers: authHeaders(),
-      body: { planId: selectedPlan.value.id, currency: effectiveCurrency.value, interval: effectiveInterval.value },
+      body: {
+        planId: selectedPlan.value.id,
+        currency: effectiveCurrency.value,
+        interval: effectiveInterval.value,
+        locale: locale.value,
+      },
     })
     window.location.assign(result.url)
   } catch (caught) {
-    handleRequestError(caught, 'Não foi possível iniciar o pagamento seguro.')
+    handleRequestError(caught, t('billing.pay.errCheckout'))
   } finally {
     startingCheckout.value = false
   }
@@ -189,7 +209,7 @@ async function openBillingPortal() {
     })
     window.location.assign(result.url)
   } catch (caught) {
-    handleRequestError(caught, 'Não foi possível abrir o gerenciamento do pagamento.')
+    handleRequestError(caught, t('billing.pay.errPortal'))
   } finally {
     openingPortal.value = false
   }
@@ -200,53 +220,54 @@ async function refreshPaymentStatus() {
   try {
     await loadSubscription()
     notice.value = subscription.value?.status === 'active'
-      ? 'Pagamento confirmado. Seu armazenamento está pronto.'
-      : 'O pagamento ainda está sendo confirmado. Tente atualizar novamente em instantes.'
+      ? t('billing.pay.confirmed')
+      : t('billing.pay.stillConfirming')
   } catch (caught) {
-    handleRequestError(caught, 'Não foi possível atualizar o status do pagamento.')
+    handleRequestError(caught, t('billing.pay.errRefresh'))
   }
 }
 </script>
 
 <template>
   <main class="subscription-page payment-page">
+    <LocaleSwitcher class="locale-switcher-floating" />
     <ThemeToggle class="theme-toggle-floating" />
     <section class="subscription-content">
-      <NuxtLink class="brand auth-brand" to="/" aria-label="Cloud Seller, início">
+      <NuxtLink class="brand auth-brand" to="/" :aria-label="t('billing.brand.aria')">
         <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
         <span>cloud seller<span class="brand-dot">.</span></span>
       </NuxtLink>
 
       <header class="subscription-heading">
-        <span class="eyebrow">PAGAMENTO SEGURO</span>
-        <h1>Revise seu plano</h1>
-        <p>Confirme a moeda e conclua o pagamento com segurança.</p>
+        <span class="eyebrow">{{ t('billing.pay.eyebrow') }}</span>
+        <h1>{{ t('billing.pay.heading') }}</h1>
+        <p>{{ t('billing.pay.lead') }}</p>
       </header>
 
       <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="auth-success payment-notice" role="status">{{ notice }}</p>
-      <p v-if="loading" class="subscription-loading">Carregando os dados do pagamento...</p>
+      <p v-if="loading" class="subscription-loading">{{ t('billing.pay.loading') }}</p>
 
       <article v-else-if="selectedPlan" class="payment-order-card">
         <div class="payment-order-heading">
           <div>
-            <span>PLANO SELECIONADO</span>
-            <h2>{{ selectedPlan.name }}</h2>
+            <span>{{ t('billing.pay.selectedPlan') }}</span>
+            <h2>{{ planName(selectedPlan) }}</h2>
           </div>
           <strong>{{ selectedPlan.storage }}</strong>
         </div>
 
         <dl class="payment-order-details">
           <div>
-            <dt>Armazenamento usado</dt>
+            <dt>{{ t('billing.pay.usedStorage') }}</dt>
             <dd>{{ formatSize(usedBytes) }}</dd>
           </div>
           <div>
-            <dt>Recorrência</dt>
-            <dd>{{ effectiveInterval === 'year' ? 'Anual (2 meses grátis)' : 'Mensal' }}</dd>
+            <dt>{{ t('billing.pay.recurrence') }}</dt>
+            <dd>{{ effectiveInterval === 'year' ? t('billing.pay.annualPromo') : t('billing.interval.month') }}</dd>
           </div>
           <div class="payment-total">
-            <dt>{{ effectiveInterval === 'year' ? 'Total por ano' : 'Total por mês' }}</dt>
+            <dt>{{ effectiveInterval === 'year' ? t('billing.pay.totalYear') : t('billing.pay.totalMonth') }}</dt>
             <dd>{{ selectedPrice }}</dd>
           </div>
         </dl>
@@ -255,10 +276,10 @@ async function refreshPaymentStatus() {
           v-if="subscription?.status !== 'active' && subscription?.status !== 'past_due'"
           class="payment-provider-picker"
         >
-          <legend>Ciclo, moeda e forma de pagamento</legend>
-          <div class="currency-switch payment-interval-switch" role="group" aria-label="Ciclo de cobrança">
-            <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'month' }" :aria-pressed="effectiveInterval === 'month'" @click="chooseInterval('month')">Mensal</button>
-            <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'year' }" :aria-pressed="effectiveInterval === 'year'" @click="chooseInterval('year')">Anual · 2 meses grátis</button>
+          <legend>{{ t('billing.pay.legend') }}</legend>
+          <div class="currency-switch payment-interval-switch" role="group" :aria-label="t('billing.interval.group')">
+            <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'month' }" :aria-pressed="effectiveInterval === 'month'" @click="chooseInterval('month')">{{ t('billing.interval.month') }}</button>
+            <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'year' }" :aria-pressed="effectiveInterval === 'year'" @click="chooseInterval('year')">{{ t('billing.interval.yearPromo') }}</button>
           </div>
           <label
             v-for="option in availableCurrencies"
@@ -274,25 +295,27 @@ async function refreshPaymentStatus() {
               @change="setCurrency(option)"
             />
             <span>
-              <strong>{{ option === 'BRL' ? 'Reais (BRL)' : option === 'EUR' ? 'Euros (EUR)' : 'Dólares (USD)' }}</strong>
-              <small>{{ priceFor(selectedPlan, option) }} / {{ effectiveInterval === 'year' ? 'ano' : 'mês' }} · {{ providerOf(option) === 'mercadopago' ? 'Mercado Pago, cartão' : 'Stripe, cartão internacional' }}</small>
+              <strong>{{ t(`billing.currency.option.${option}`) }}</strong>
+              <small>{{ t('billing.pay.optionLine', { price: priceFor(selectedPlan, option), cycle: effectiveInterval === 'year' ? t('billing.interval.perYearSpaced') : t('billing.interval.perMonthSpaced'), provider: providerOf(option) === 'mercadopago' ? t('billing.pay.providerMp') : t('billing.pay.providerStripe') }) }}</small>
             </span>
           </label>
         </fieldset>
 
         <p v-if="planExceedsUsage" class="auth-error" role="alert">
-          Seus arquivos excedem a capacidade deste plano. Escolha um plano maior antes de continuar.
+          {{ t('billing.pay.exceeds') }}
         </p>
         <p
           v-else-if="subscription?.status === 'past_due'"
           class="payment-security-note"
         >
-          Sua assinatura está com pagamento atrasado. Acesse “Plano e pagamento” para gerenciar a assinatura atual antes de iniciar outra cobrança.
+          {{ t('billing.pay.pastDueNote') }}
         </p>
         <p v-else class="payment-security-note">
-          {{ selectedProvider === 'mercadopago' ? 'O Mercado Pago processa as cobranças recorrentes em reais.' : 'O Stripe processa as cobranças recorrentes na moeda escolhida.' }}
-          Os dados do seu cartão não são armazenados pelo Cloud Seller.
+          {{ selectedProvider === 'mercadopago' ? t('billing.pay.processorMp') : t('billing.pay.processorStripe') }}
+          {{ t('billing.pay.cardNotStored') }}
         </p>
+
+        <p v-if="effectiveCurrency === 'EUR'" class="payment-security-note payment-tax-note">{{ t('common.taxNoteEur') }}</p>
 
         <div class="payment-actions">
           <button
@@ -302,14 +325,14 @@ async function refreshPaymentStatus() {
             :disabled="openingPortal"
             @click="openBillingPortal"
           >
-            {{ openingPortal ? 'Abrindo Stripe...' : 'Atualizar pagamento no Stripe' }}
+            {{ openingPortal ? t('billing.sub.openingStripe') : t('billing.pay.updateStripe') }}
           </button>
           <NuxtLink
             v-else-if="subscription?.status === 'past_due'"
             class="button button-primary"
             to="/subscription"
           >
-            Gerenciar assinatura
+            {{ t('billing.pay.manage') }}
           </NuxtLink>
           <button
             v-else-if="subscription?.status !== 'active'"
@@ -318,10 +341,10 @@ async function refreshPaymentStatus() {
             :disabled="startingCheckout || planExceedsUsage"
             @click="startCheckout"
           >
-            {{ startingCheckout ? 'Conectando...' : `Continuar com ${selectedProvider === 'mercadopago' ? 'Mercado Pago' : 'Stripe'}` }}
+            {{ startingCheckout ? t('billing.pay.connecting') : t('billing.pay.continueWith', { provider: providerName(selectedProvider) }) }}
           </button>
           <NuxtLink v-else class="button button-primary" to="/dashboard">
-            Acessar meus arquivos <IconSymbol name="arrow-right" />
+            {{ t('billing.pay.accessFiles') }} <IconSymbol name="arrow-right" />
           </NuxtLink>
 
           <NuxtLink
@@ -329,7 +352,7 @@ async function refreshPaymentStatus() {
             class="button button-plan"
             to="/subscription"
           >
-            Trocar plano
+            {{ t('billing.pay.switchPlan') }}
           </NuxtLink>
           <button
             v-if="subscription?.status === 'active' && subscription.paymentProvider === 'stripe'"
@@ -338,14 +361,14 @@ async function refreshPaymentStatus() {
             :disabled="openingPortal"
             @click="openBillingPortal"
           >
-            Gerenciar assinatura
+            {{ t('billing.pay.manage') }}
           </button>
           <NuxtLink
             v-else-if="subscription?.status === 'active'"
             class="button button-plan"
             to="/subscription"
           >
-            Gerenciar assinatura
+            {{ t('billing.pay.manage') }}
           </NuxtLink>
           <button
             v-if="route.query.checkout === 'success' && subscription?.status !== 'active'"
@@ -353,14 +376,14 @@ async function refreshPaymentStatus() {
             type="button"
             @click="refreshPaymentStatus"
           >
-            Atualizar status do pagamento
+            {{ t('billing.pay.refreshStatus') }}
           </button>
         </div>
       </article>
 
       <div v-else-if="!loading" class="payment-order-card payment-invalid-plan">
-        <p>Não foi possível identificar o plano. Volte à página de planos e selecione uma opção.</p>
-        <NuxtLink class="button button-primary" to="/subscription">Ver planos</NuxtLink>
+        <p>{{ t('billing.pay.invalidPlan') }}</p>
+        <NuxtLink class="button button-primary" to="/subscription">{{ t('billing.pay.viewPlans') }}</NuxtLink>
       </div>
     </section>
   </main>

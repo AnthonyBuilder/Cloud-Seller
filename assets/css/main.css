@@ -7722,3 +7722,77 @@ h1, h2, h3, h4, p, li {
 .avatar-stack span {
   background: #2a6cb8;
 }
+
+/* ---- Seletor de idioma ---- */
+.locale-switcher {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease;
+}
+
+.locale-switcher:hover,
+.locale-switcher:focus-within {
+  border-color: #4389cc;
+}
+
+.locale-switcher .icon-symbol {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  color: var(--ui-muted);
+}
+
+.locale-switcher select {
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.locale-switcher select option {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+
+.header-locale-switcher {
+  margin-left: auto;
+}
+
+.header-locale-switcher + .header-theme-toggle {
+  margin-left: 0;
+}
+
+.locale-switcher-floating {
+  position: fixed;
+  z-index: 60;
+  top: 16px;
+  right: 64px;
+}
+
+@media (max-width: 420px) {
+  .locale-switcher .icon-symbol {
+    display: none;
+  }
+
+  .locale-switcher {
+    padding: 0 6px;
+  }
+}

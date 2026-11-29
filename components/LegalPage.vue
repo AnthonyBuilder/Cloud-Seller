@@ -1,7 +1,10 @@
 <script setup lang="ts">
 defineProps<{ title: string; eyebrow: string; intro: string }>()
 const company = useCompany()
-const updatedLabel = LEGAL_UPDATED_LABEL
+const { t, locale } = useT()
+const updatedLabel = computed(() =>
+  new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(LEGAL_UPDATED_ISO)),
+)
 const termsVersion = TERMS_VERSION
 </script>
 
@@ -13,17 +16,18 @@ const termsVersion = TERMS_VERSION
       <span class="eyebrow">{{ eyebrow }}</span>
       <h1>{{ title }}</h1>
       <p>{{ intro }}</p>
-      <p class="legal-meta">Última atualização: {{ updatedLabel }} · Versão {{ termsVersion }}</p>
+      <p class="legal-meta">{{ t('legal.updated', { date: updatedLabel, version: termsVersion }) }}</p>
     </section>
 
     <section class="legal-body page-wrap">
+      <p v-if="locale !== 'pt-BR'" class="legal-draft" role="note">{{ t('legal.translationNotice') }}</p>
       <p v-if="company.isDraft" class="legal-draft" role="note">
-        Documento em revisão. Os trechos entre [colchetes] ainda serão preenchidos e o texto pode mudar antes da versão final.
+        {{ t('legal.draftNotice') }}
       </p>
       <slot />
       <p class="legal-contact">
-        {{ company.name }} · CNPJ {{ company.cnpj }} · {{ company.address }}<br />
-        Contato: {{ company.supportEmail }}
+        {{ t('legal.contact.company', { name: company.name, cnpj: company.cnpj, address: company.address }) }}<br />
+        {{ t('legal.contact.label', { email: company.supportEmail }) }}
       </p>
     </section>
 

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+const { t } = useT()
+
 useHead({
-  title: 'Contato - Cloud Seller',
-  meta: [{ name: 'description', content: 'Entre em contato com a equipe do Cloud Seller.' }],
+  title: computed(() => t('marketing.contact.meta.title')),
+  meta: [{ name: 'description', content: computed(() => t('marketing.contact.meta.description')) }],
 })
 
 const supportEmail = 'cloudseller@icloud.com'
+const mailtoHref = computed(() => `mailto:${supportEmail}?subject=${encodeURIComponent(t('marketing.contact.mailSubject'))}`)
 </script>
 
 <template>
@@ -12,16 +15,16 @@ const supportEmail = 'cloudseller@icloud.com'
     <SiteHeader />
 
     <section class="contact-panel page-wrap">
-      <span class="eyebrow">ESTAMOS À DISPOSIÇÃO</span>
-      <h1>Vamos conversar?</h1>
-      <p>Envie sua dúvida sobre cadastro, acesso ou armazenamento. Não inclua senhas, códigos de confirmação ou outros dados de acesso no e-mail.</p>
-      <a class="contact-email" :href="`mailto:${supportEmail}?subject=Contato%20Cloud%20Seller`">
+      <span class="eyebrow">{{ t('marketing.contact.eyebrow') }}</span>
+      <h1>{{ t('marketing.contact.title') }}</h1>
+      <p>{{ t('marketing.contact.text') }}</p>
+      <a class="contact-email" :href="mailtoHref">
         {{ supportEmail }}
       </a>
-      <a class="button button-primary" :href="`mailto:${supportEmail}?subject=Contato%20Cloud%20Seller`">
-        Escrever um e-mail <IconSymbol name="arrow-right" />
+      <a class="button button-primary" :href="mailtoHref">
+        {{ t('marketing.contact.cta') }} <IconSymbol name="arrow-right" />
       </a>
-      <p class="contact-response-note">O link abre o aplicativo de e-mail configurado no seu dispositivo.</p>
+      <p class="contact-response-note">{{ t('marketing.contact.note') }}</p>
     </section>
 
     <SiteFooter />

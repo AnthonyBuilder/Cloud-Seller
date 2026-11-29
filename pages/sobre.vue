@@ -1,7 +1,9 @@
 <script setup lang="ts">
+const { t } = useT()
+
 useHead({
-  title: 'Sobre - Cloud Seller',
-  meta: [{ name: 'description', content: 'Conheça o Cloud Seller, um serviço para guardar e organizar arquivos online.' }],
+  title: computed(() => t('marketing.about.meta.title')),
+  meta: [{ name: 'description', content: computed(() => t('marketing.about.meta.description')) }],
 })
 </script>
 
@@ -10,33 +12,33 @@ useHead({
     <SiteHeader />
 
     <section class="content-hero page-wrap">
-      <span class="eyebrow">SOBRE O CLOUD SELLER</span>
-      <h1>Mais clareza para cuidar dos seus <span>arquivos.</span></h1>
-      <p>O Cloud Seller reúne armazenamento online, organização em pastas e acesso aos arquivos em um painel simples.</p>
+      <span class="eyebrow">{{ t('marketing.about.hero.eyebrow') }}</span>
+      <h1>{{ t('marketing.about.hero.title1') }} <span>{{ t('marketing.about.hero.title2') }}</span></h1>
+      <p>{{ t('marketing.about.hero.text') }}</p>
     </section>
 
     <section class="about-story page-wrap">
       <article class="about-copy">
-        <span class="eyebrow">NOSSA PROPOSTA</span>
-        <h2>Um lugar para guardar o que faz parte da sua rotina.</h2>
-        <p>Fotos, documentos e projetos se acumulam em diferentes dispositivos. O Cloud Seller foi pensado para ajudar você a organizá-los em um único espaço e acessá-los quando precisar.</p>
-        <p>Você escolhe a capacidade de armazenamento e controla seus arquivos pelo painel: pode criar pastas, enviar, baixar e excluir conteúdo.</p>
+        <span class="eyebrow">{{ t('marketing.about.story.eyebrow') }}</span>
+        <h2>{{ t('marketing.about.story.title') }}</h2>
+        <p>{{ t('marketing.about.story.p1') }}</p>
+        <p>{{ t('marketing.about.story.p2') }}</p>
       </article>
       <aside class="about-highlight">
         <span class="info-card-icon"><IconSymbol name="cloud-check" /></span>
-        <h3>Feito para ser direto</h3>
-        <p>Sem condições ocultas: os planos disponíveis têm 100 GB, 500 GB ou 1 TB de armazenamento.</p>
-        <NuxtLink class="text-link" to="/como-funciona">Veja como funciona <IconSymbol name="arrow-right" /></NuxtLink>
+        <h3>{{ t('marketing.about.highlight.title') }}</h3>
+        <p>{{ t('marketing.about.highlight.text') }}</p>
+        <NuxtLink class="text-link" to="/como-funciona">{{ t('marketing.about.highlight.link') }} <IconSymbol name="arrow-right" /></NuxtLink>
       </aside>
     </section>
 
     <section class="content-note page-wrap">
       <div>
-        <span class="eyebrow">QUER CONHECER?</span>
-        <h2>Comece pelo espaço que combina com você.</h2>
-        <p>Compare as capacidades disponíveis e crie sua conta quando estiver pronto.</p>
+        <span class="eyebrow">{{ t('marketing.about.note.eyebrow') }}</span>
+        <h2>{{ t('marketing.about.note.title') }}</h2>
+        <p>{{ t('marketing.about.note.text') }}</p>
       </div>
-      <NuxtLink class="button button-primary" to="/#planos">Ver planos <IconSymbol name="arrow-right" /></NuxtLink>
+      <NuxtLink class="button button-primary" to="/#planos">{{ t('marketing.about.note.cta') }} <IconSymbol name="arrow-right" /></NuxtLink>
     </section>
 
     <SiteFooter />
