@@ -86,25 +86,34 @@ export default defineEventHandler(async (event) => {
         currency,
         mercadoPagoPaymentMethod: 'pix',
       })
-      const preference = await createMercadoPagoPixPreference({
-        external_reference: user.sub,
-        notification_url: `${appUrl}/api/billing/mercadopago/webhook`,
-        back_urls: {
-          success: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
-          failure: `${appUrl}/payment?checkout=cancelled&provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
-          pending: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
-        },
-        items: [{
-          id: plan.id,
-          title: `Cloud Seller ${plan.name}`,
-          description: `${plan.storage}${interval === 'year' ? ' (anual)' : ' (mensal)'}`,
-          quantity: 1,
-          currency_id: 'BRL',
-          unit_price: priceCents / 100,
-        }],
-        payer: { email: payerEmail },
-        metadata: { userId: user.sub, planId: plan.id, interval, paymentMethod: 'pix' },
-      })
+      let preference
+      try {
+        preference = await createMercadoPagoPixPreference({
+          external_reference: user.sub,
+          notification_url: `${appUrl}/api/billing/mercadopago/webhook`,
+          back_urls: {
+            success: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+            failure: `${appUrl}/payment?checkout=cancelled&provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+            pending: `${appUrl}/payment?provider=mercadopago&method=pix&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+          },
+          items: [{
+            id: plan.id,
+            title: `Cloud Seller ${plan.name}`,
+            description: `${plan.storage}${interval === 'year' ? ' (anual)' : ' (mensal)'}`,
+            quantity: 1,
+            currency_id: 'BRL',
+            unit_price: priceCents / 100,
+          }],
+          payer: { email: payerEmail },
+          metadata: { userId: user.sub, planId: plan.id, interval, paymentMethod: 'pix' },
+        })
+      } catch (caught) {
+        throw createError({
+          statusCode: 502,
+          statusMessage: 'O Mercado Pago não conseguiu iniciar o pagamento PIX. Verifique se PIX está habilitado na conta do vendedor.',
+          cause: caught,
+        })
+      }
 
       const initPoint = preference.init_point
       if (!preference.id || !initPoint) {

@@ -123,7 +123,6 @@ export function createMercadoPagoPixPreference(body: {
           { id: 'debit_card' },
           { id: 'ticket' },
           { id: 'atm' },
-          { id: 'account_money' },
         ],
       },
     },
