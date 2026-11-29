@@ -136,7 +136,19 @@ function statusMessage(current: Subscription) {
 }
 
 function showError(caught: unknown, fallback: string) {
-  error.value = getAuthError(caught, fallback).message
+  const raw = getAuthError(caught, fallback).message
+  if (raw === 'Server Error') {
+    const data = typeof caught === 'object' && caught && 'data' in caught
+      ? (caught as { data?: { statusMessage?: unknown; message?: unknown } }).data
+      : undefined
+    error.value = typeof data?.statusMessage === 'string'
+      ? data.statusMessage
+      : typeof data?.message === 'string'
+        ? data.message
+        : fallback
+  } else {
+    error.value = raw
+  }
 }
 
 async function loadSubscription() {
