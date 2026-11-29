@@ -1,4 +1,12 @@
 const $ = selector => document.querySelector(selector)
+const setCheckbox = (selector, checked) => {
+  const element = $(selector)
+  if (element) element.checked = Boolean(checked)
+}
+const setInputValue = (selector, value) => {
+  const element = $(selector)
+  if (element) element.value = value == null ? '' : String(value)
+}
 
 const elements = {
   serverUrl: $('#server-url'),
@@ -134,13 +142,19 @@ function renderNextBackup() {
 async function loadState() {
   try {
     appState = await window.backupApi.getState()
-    elements.serverUrl.value = appState.settings.serverUrl
-    elements.deviceName.value = appState.settings.deviceName
-    elements.backupOnChange.checked = appState.settings.backupOnChange
-    elements.backupDaily.checked = appState.settings.dailyBackup
-    $('#start-at-login').checked = appState.settings.startAtLogin
-    $('#backup-time').value = appState.settings.backupTime || '02:00'
-    $('#retention-days').value = appState.settings.retentionDays || 30
+    if (!appState || !appState.settings) {
+      appState = { settings: { folders: [] }, connected: false }
+    }
+    appState.settings.folders = Array.isArray(appState.settings.folders)
+      ? appState.settings.folders
+      : []
+    setInputValue('#server-url', appState.settings.serverUrl)
+    setInputValue('#device-name', appState.settings.deviceName)
+    setCheckbox('#backup-on-change', appState.settings.backupOnChange)
+    setCheckbox('#backup-daily', appState.settings.dailyBackup)
+    setCheckbox('#start-at-login', appState.settings.startAtLogin)
+    setInputValue('#backup-time', appState.settings.backupTime || '02:00')
+    setInputValue('#retention-days', appState.settings.retentionDays || 30)
     renderNextBackup()
     $('#quick-last-backup').textContent = appState.settings.lastBackupAt
       ? new Date(appState.settings.lastBackupAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -232,14 +246,15 @@ $('#status-add-folder-button').addEventListener('click', async () => {
 
 $('#save-button').addEventListener('click', async () => {
   try {
+    await loadState()
     appState.settings = await window.backupApi.saveSettings({
-      serverUrl: elements.serverUrl.value.trim(),
-      deviceName: elements.deviceName.value.trim(),
-      backupOnChange: elements.backupOnChange.checked,
-      dailyBackup: elements.backupDaily.checked,
-      startAtLogin: $('#start-at-login').checked,
-      backupTime: $('#backup-time').value,
-      retentionDays: Number($('#retention-days').value),
+      serverUrl: elements.serverUrl?.value?.trim() || '',
+      deviceName: elements.deviceName?.value?.trim() || '',
+      backupOnChange: elements.backupOnChange?.checked === true,
+      dailyBackup: elements.backupDaily?.checked === true,
+      startAtLogin: $('#start-at-login')?.checked === true,
+      backupTime: $('#backup-time')?.value || '02:00',
+      retentionDays: Number($('#retention-days')?.value || 30),
     })
     await loadState()
     showNotice('Configurações salvas.', 'success')

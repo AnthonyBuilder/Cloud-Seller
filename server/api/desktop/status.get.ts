@@ -1,7 +1,12 @@
 import { ScanCommand } from '@aws-sdk/lib-dynamodb'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireUser(event)
+  let user
+  try {
+    user = await requireUser(event)
+  } catch (error) {
+    throw error
+  }
   const config = useRuntimeConfig()
   const tableName = process.env.DYNAMODB_TABLE || config.dynamodbTable
   if (!tableName) throw createError({ statusCode: 503, message: 'Subscription storage is not configured' })

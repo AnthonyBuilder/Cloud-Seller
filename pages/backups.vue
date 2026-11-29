@@ -57,7 +57,15 @@ async function refreshBackups() {
       await navigateTo('/login?reauth=1')
       return
     }
-    error.value = 'Não foi possível sincronizar os computadores e backups.'
+    const statusMessage = typeof caught === 'object' && caught && 'statusMessage' in caught
+      ? String((caught as { statusMessage?: unknown }).statusMessage || '')
+      : ''
+    const message = typeof caught === 'object' && caught && 'message' in caught
+      ? String((caught as { message?: unknown }).message || '')
+      : ''
+    error.value = statusMessage
+      || message
+      || 'Não foi possível sincronizar os computadores e backups.'
   } finally {
     loading.value = false
     syncing.value = false
