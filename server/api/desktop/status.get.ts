@@ -21,7 +21,11 @@ export default defineEventHandler(async (event) => {
     }))
     response = await client.send(new ScanCommand({
       TableName: String(tableName),
-      FilterExpression: 'sub = :sub AND begins_with(userId, :prefix)',
+      FilterExpression: '#subject = :sub AND begins_with(#userId, :prefix)',
+      ExpressionAttributeNames: {
+        '#subject': 'sub',
+        '#userId': 'userId',
+      },
       ExpressionAttributeValues: {
         ':sub': user.sub,
         ':prefix': 'backup-status#',
