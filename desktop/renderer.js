@@ -46,6 +46,11 @@ function renderFolders() {
   const folders = appState?.settings.folders || []
   elements.folderEmpty.classList.toggle('hidden', folders.length > 0)
   elements.backupNow.disabled = !appState?.connected || folders.length === 0
+  const quickList = $('#quick-folder-list')
+  if (quickList) quickList.replaceChildren()
+  $('#quick-folder-summary').textContent = folders.length
+    ? `${folders.length} pasta${folders.length === 1 ? '' : 's'} selecionada${folders.length === 1 ? '' : 's'}`
+    : 'Selecione as pastas que deseja enviar.'
 
   for (const folder of folders) {
     const item = document.createElement('li')
@@ -67,6 +72,11 @@ function renderFolders() {
     })
     item.append(path, remove)
     elements.folderList.append(item)
+    if (quickList) {
+      const quickItem = document.createElement('li')
+      quickItem.textContent = folder
+      quickList.append(quickItem)
+    }
   }
 }
 
@@ -115,6 +125,9 @@ function renderNextBackup() {
     ? ` Último backup completo: ${new Date(appState.settings.lastBackupAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`
     : ''
   note.textContent = `Próximo backup noturno: ${when <= new Date() ? 'assim que possível' : when.toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.${last} O computador precisa estar ligado e com este app aberto (ele fica na bandeja).`
+  $('#quick-next-backup').textContent = when <= new Date()
+    ? 'Assim que possível'
+    : when.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 async function loadState() {
@@ -128,6 +141,12 @@ async function loadState() {
     $('#backup-time').value = appState.settings.backupTime || '02:00'
     $('#retention-days').value = appState.settings.retentionDays || 30
     renderNextBackup()
+    $('#quick-last-backup').textContent = appState.settings.lastBackupAt
+      ? new Date(appState.settings.lastBackupAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+      : 'Ainda não realizado'
+    $('#quick-backup-state').textContent = appState.connected
+      ? (appState.settings.folders.length ? 'Backup ativo' : 'Conta conectada — selecione uma pasta')
+      : 'Aguardando conexão'
     setConnected(appState.connected, appState.encryptedStorage)
     if (appState.sessionExpiredMessage) showNotice(appState.sessionExpiredMessage, 'error')
   } catch (error) {
@@ -148,6 +167,9 @@ window.backupApi.onStatus(status => {
   }
   if (status.type === 'error') showNotice(status.message, 'error')
   if (status.type === 'success') showNotice(status.message, 'success')
+  if (status.type === 'success' || status.type === 'error') {
+    void loadState()
+  }
 })
 
 $('#login-button').addEventListener('click', async () => {
@@ -179,6 +201,16 @@ $('#add-folder-button').addEventListener('click', async () => {
   try {
     appState.settings.folders = await window.backupApi.selectFolders()
     renderFolders()
+  } catch (error) {
+    showNotice(error.message, 'error')
+  }
+})
+
+$('#quick-add-folder-button').addEventListener('click', async () => {
+  try {
+    appState.settings.folders = await window.backupApi.selectFolders()
+    renderFolders()
+    await loadState()
   } catch (error) {
     showNotice(error.message, 'error')
   }

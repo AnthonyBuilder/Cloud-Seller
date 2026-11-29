@@ -41,6 +41,38 @@
 
       <div id="notice" class="notice hidden" role="status" aria-live="polite" />
 
+      <section class="quick-backup-panel" aria-labelledby="quick-folders-title">
+        <div class="quick-backup-heading">
+          <div>
+            <span class="quick-backup-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M3.5 7.5h6l1.5 2h9.5v9.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z" />
+              </svg>
+            </span>
+            <div>
+              <h2 id="quick-folders-title">Pastas protegidas</h2>
+              <p id="quick-folder-summary">Selecione as pastas que deseja enviar.</p>
+            </div>
+          </div>
+          <button id="quick-add-folder-button" class="button button-primary" type="button">Selecionar pasta</button>
+        </div>
+        <ul id="quick-folder-list" class="quick-folder-list"></ul>
+        <div class="quick-backup-status">
+          <div>
+            <span>Estado</span>
+            <strong id="quick-backup-state">Aguardando configuração</strong>
+          </div>
+          <div>
+            <span>Último backup</span>
+            <strong id="quick-last-backup">Ainda não realizado</strong>
+          </div>
+          <div>
+            <span>Próximo agendamento</span>
+            <strong id="quick-next-backup">Não agendado</strong>
+          </div>
+        </div>
+      </section>
+
       <section class="panel setup-panel">
         <div class="panel-heading">
           <div>
