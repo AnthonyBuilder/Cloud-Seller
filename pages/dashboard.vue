@@ -95,6 +95,15 @@ const newFolderName = ref('')
 const awsMode = ref(true)
 const storageSummary = ref<StorageSummary | null>(null)
 const desktopBackups = ref<DesktopBackup[]>([])
+const activeBackupCount = computed(() => desktopBackups.value.filter(device => device.active).length)
+const protectedFileCount = computed(() => desktopBackups.value.reduce((total, device) => total + device.filesBackedUp, 0))
+const latestDesktopBackup = computed(() => {
+  const dates = desktopBackups.value
+    .map(device => device.lastBackupAt)
+    .filter((value): value is string => Boolean(value))
+    .sort((a, b) => b.localeCompare(a))
+  return dates[0] ? formatDesktopDate(dates[0]) : 'Ainda não realizado'
+})
 const previewFileItem = ref<CloudFile | null>(null)
 const previewUrl = ref('')
 const previewContentType = ref('')
@@ -1178,7 +1187,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </div>
 
-      <section v-if="desktopBackups.length" class="backup-status-panel" aria-labelledby="backup-status-title">
+      <section class="backup-status-panel" aria-labelledby="backup-status-title">
         <div class="backup-status-heading">
           <div>
             <span class="eyebrow">BACKUP</span>
@@ -1186,33 +1195,48 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           </div>
           <NuxtLink class="text-link" to="/backup">Gerenciar aplicativo</NuxtLink>
         </div>
-        <article v-for="device in desktopBackups" :key="device.deviceId" class="backup-status-card">
-          <div class="backup-status-name">
-            <span class="backup-status-dot" :class="{ active: device.active }"></span>
-            <div>
-              <strong>{{ device.deviceName }}</strong>
-              <small>{{ device.active ? 'Backup ativo' : 'Backup inativo' }}</small>
+        <div class="backup-overview">
+          <article>
+            <span class="backup-overview-icon">●</span>
+            <div><small>Computadores ativos</small><strong>{{ activeBackupCount }}</strong></div>
+          </article>
+          <article>
+            <span class="backup-overview-icon">#</span>
+            <div><small>Arquivos protegidos</small><strong>{{ protectedFileCount }}</strong></div>
+          </article>
+          <article>
+            <span class="backup-overview-icon">↻</span>
+            <div><small>Último backup</small><strong>{{ latestDesktopBackup }}</strong></div>
+          </article>
+        </div>
+        <div v-if="desktopBackups.length" class="backup-device-list">
+          <article v-for="device in desktopBackups" :key="device.deviceId" class="backup-status-card">
+            <div class="backup-status-name">
+              <span class="backup-status-dot" :class="{ active: device.active }"></span>
+              <div>
+                <strong>{{ device.deviceName }}</strong>
+                <small>{{ device.active ? 'Backup ativo' : 'Backup inativo' }}</small>
+              </div>
             </div>
+            <dl>
+              <div><dt>Último backup</dt><dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd></div>
+              <div><dt>Próximo agendamento</dt><dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd></div>
+              <div><dt>Arquivos protegidos</dt><dd>{{ device.filesBackedUp }}</dd></div>
+            </dl>
+            <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
+            <p v-if="device.folders.length" class="backup-status-folders">
+              Pastas protegidas: {{ device.folders.join(', ') }}
+            </p>
+          </article>
+        </div>
+        <div v-else class="backup-empty-state">
+          <span><IconSymbol name="cloud-upload" /></span>
+          <div>
+            <strong>Nenhum computador configurado</strong>
+            <p>Instale o aplicativo de backup e selecione as pastas que deseja proteger.</p>
           </div>
-          <dl>
-            <div>
-              <dt>Último backup</dt>
-              <dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd>
-            </div>
-            <div>
-              <dt>Próximo agendamento</dt>
-              <dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd>
-            </div>
-            <div>
-              <dt>Arquivos protegidos</dt>
-              <dd>{{ device.filesBackedUp }}</dd>
-            </div>
-          </dl>
-          <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
-          <p v-if="device.folders.length" class="backup-status-folders">
-            Pastas: {{ device.folders.join(', ') }}
-          </p>
-        </article>
+          <NuxtLink class="button button-primary button-small" to="/backup">Configurar backup</NuxtLink>
+        </div>
       </section>
 
       <section v-if="categoryUsage.length" class="category-usage" :aria-label="t('dash.usage.aria')">

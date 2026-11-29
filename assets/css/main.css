@@ -5083,10 +5083,107 @@ body {
   overflow-wrap: anywhere;
 }
 
+.backup-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.backup-overview article {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--bd-e6ebf2);
+  border-radius: 10px;
+  background: var(--bg-f8fafc);
+}
+
+.backup-overview-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--bg-eaf3fc);
+  color: var(--fg-1769bd);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.backup-overview article div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.backup-overview small {
+  color: var(--fg-8491a4);
+  font-size: 11px;
+}
+
+.backup-overview strong {
+  overflow: hidden;
+  color: var(--fg-263a52);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-device-list {
+  display: grid;
+  gap: 0;
+}
+
+.backup-empty-state {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border: 1px dashed var(--bd-e0e9f2);
+  border-radius: 10px;
+  background: var(--bg-f8fafc);
+}
+
+.backup-empty-state > span {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--bg-eaf3fc);
+  color: var(--fg-1769bd);
+}
+
+.backup-empty-state strong {
+  color: var(--fg-263a52);
+  font-size: 13px;
+}
+
+.backup-empty-state p {
+  margin: 4px 0 0;
+  color: var(--fg-8491a4);
+  font-size: 12px;
+}
+
 @media (max-width: 760px) {
   .backup-status-card,
   .backup-status-card dl {
     grid-template-columns: 1fr;
+  }
+  .backup-overview,
+  .account-overview {
+    grid-template-columns: 1fr;
+  }
+  .backup-empty-state {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .backup-empty-state .button {
+    grid-column: 1 / -1;
   }
 }
 
@@ -7176,6 +7273,71 @@ body::before {
 /* Minha conta */
 .account-card {
   max-width: 560px;
+}
+
+.account-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--bd-e4ebf3);
+}
+
+.account-profile-header h1 {
+  margin: 4px 0 2px;
+  font-size: 24px;
+}
+
+.account-profile-header p {
+  margin: 0;
+  color: var(--fg-74849a);
+  font-size: 13px;
+}
+
+.account-avatar {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #378ed8, #1769bd);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(23,105,189,.18);
+}
+
+.account-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+
+.account-overview article {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  border: 1px solid var(--bd-e4ebf3);
+  border-radius: 10px;
+  background: var(--bg-f8fafc);
+}
+
+.account-overview span {
+  color: var(--fg-8491a4);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.account-overview strong {
+  overflow: hidden;
+  color: var(--fg-263a52);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-section {

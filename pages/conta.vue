@@ -16,6 +16,13 @@ const code = ref('')
 const disablePassword = ref(false)
 const password = ref('')
 const email = ref('')
+const accountName = ref('Cliente Cloud Seller')
+const accountInitials = computed(() => accountName.value
+  .split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map(part => part.charAt(0).toUpperCase())
+  .join('') || 'CS')
 
 function authHeaders() {
   return {
@@ -42,7 +49,9 @@ onMounted(async () => {
     return
   }
   try {
-    email.value = (JSON.parse(localStorage.getItem('cloud-seller-session') || '{}') as { email?: string }).email || ''
+    const session = JSON.parse(localStorage.getItem('cloud-seller-session') || '{}') as { name?: string; email?: string }
+    email.value = session.email || ''
+    accountName.value = session.name?.trim() || email.value.split('@')[0] || 'Cliente Cloud Seller'
   } catch {
     email.value = ''
   }
@@ -143,10 +152,13 @@ function logout() {
     </NuxtLink>
 
     <section class="auth-card account-card" aria-labelledby="account-title">
-      <div>
-        <span class="eyebrow">{{ t('auth.account.eyebrow') }}</span>
-        <h1 id="account-title">{{ t('auth.account.h1') }}</h1>
-        <p v-if="email">{{ email }}</p>
+      <div class="account-profile-header">
+        <div class="account-avatar" aria-hidden="true">{{ accountInitials }}</div>
+        <div>
+          <span class="eyebrow">{{ t('auth.account.eyebrow') }}</span>
+          <h1 id="account-title">{{ accountName }}</h1>
+          <p v-if="email">{{ email }}</p>
+        </div>
       </div>
 
       <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
@@ -154,6 +166,12 @@ function logout() {
       <p v-if="loading" class="subscription-loading">{{ t('auth.account.loading') }}</p>
 
       <template v-else>
+        <section class="account-overview" aria-label="Resumo da conta">
+          <article><span>Conta</span><strong>Verificada</strong></article>
+          <article><span>Segurança</span><strong :class="mfaEnabled ? 'account-on' : 'account-off'">{{ mfaEnabled ? 'MFA ativo' : 'MFA desligado' }}</strong></article>
+          <article><span>E-mail</span><strong>{{ email || 'Não informado' }}</strong></article>
+        </section>
+
         <section class="account-section" aria-labelledby="mfa-title">
           <h2 id="mfa-title">{{ t('auth.account.mfaTitle') }}</h2>
           <p class="account-status">
