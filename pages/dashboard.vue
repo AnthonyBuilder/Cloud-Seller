@@ -60,6 +60,17 @@ type CloudFolder = {
   name: string
   parent: string
 }
+type DesktopBackup = {
+  deviceId: string
+  deviceName: string
+  active: boolean
+  folders: string[]
+  lastBackupAt?: string
+  lastError?: string
+  nextBackupAt?: string
+  filesBackedUp: number
+  updatedAt: string
+}
 type ManagementTarget = {
   kind: 'file' | 'folder'
   source: string
@@ -83,6 +94,7 @@ const showFolderModal = ref(false)
 const newFolderName = ref('')
 const awsMode = ref(true)
 const storageSummary = ref<StorageSummary | null>(null)
+const desktopBackups = ref<DesktopBackup[]>([])
 const previewFileItem = ref<CloudFile | null>(null)
 const previewUrl = ref('')
 const previewContentType = ref('')
@@ -291,6 +303,17 @@ async function refreshSubscription() {
   }
 }
 
+async function refreshDesktopBackups() {
+  try {
+    const result = await $fetch<{ devices: DesktopBackup[] }>('/api/desktop/status', {
+      headers: authHeaders(),
+    })
+    desktopBackups.value = result.devices
+  } catch (caught) {
+    console.error('Could not load desktop backup status', caught)
+  }
+}
+
 function guessMime(name: string) {
   const extension = name.split('.').pop()?.toLowerCase()
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) return `image/${extension === 'jpg' ? 'jpeg' : extension}`
@@ -425,6 +448,7 @@ onMounted(async () => {
 
   try {
     await refreshSubscription()
+    await refreshDesktopBackups()
     if (!storageSummary.value?.subscription) {
       await navigateTo('/subscription')
       return
@@ -1023,6 +1047,20 @@ function formatTrialEnd(timestamp?: number) {
   }).format(timestamp)
 }
 
+function formatDesktopDate(value?: string) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(locale.value, {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(date)
+}
+
 onBeforeUnmount(() => {
   if (trialExpiryTimer !== undefined) window.clearTimeout(trialExpiryTimer)
 })
@@ -1139,6 +1177,43 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           <input ref="fileInput" class="hidden-file-input" type="file" multiple @change="handleFileSelection" />
         </div>
       </div>
+
+      <section v-if="desktopBackups.length" class="backup-status-panel" aria-labelledby="backup-status-title">
+        <div class="backup-status-heading">
+          <div>
+            <span class="eyebrow">BACKUP</span>
+            <h2 id="backup-status-title">Computadores protegidos</h2>
+          </div>
+          <NuxtLink class="text-link" to="/backup">Gerenciar aplicativo</NuxtLink>
+        </div>
+        <article v-for="device in desktopBackups" :key="device.deviceId" class="backup-status-card">
+          <div class="backup-status-name">
+            <span class="backup-status-dot" :class="{ active: device.active }"></span>
+            <div>
+              <strong>{{ device.deviceName }}</strong>
+              <small>{{ device.active ? 'Backup ativo' : 'Backup inativo' }}</small>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Último backup</dt>
+              <dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd>
+            </div>
+            <div>
+              <dt>Próximo agendamento</dt>
+              <dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd>
+            </div>
+            <div>
+              <dt>Arquivos protegidos</dt>
+              <dd>{{ device.filesBackedUp }}</dd>
+            </div>
+          </dl>
+          <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
+          <p v-if="device.folders.length" class="backup-status-folders">
+            Pastas: {{ device.folders.join(', ') }}
+          </p>
+        </article>
+      </section>
 
       <section v-if="categoryUsage.length" class="category-usage" :aria-label="t('dash.usage.aria')">
         <article v-for="item in categoryUsage" :key="item.category" class="category-usage-card">

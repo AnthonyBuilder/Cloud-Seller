@@ -36,6 +36,18 @@ export type SubscriptionRecord = {
   pendingUploadExpiresAt?: number
 }
 
+export type DesktopBackupStatus = {
+  deviceId: string
+  deviceName: string
+  active: boolean
+  folders: string[]
+  lastBackupAt?: string
+  lastError?: string
+  nextBackupAt?: string
+  filesBackedUp: number
+  updatedAt: string
+}
+
 function getTableName() {
   const config = useRuntimeConfig()
   const tableName = process.env.DYNAMODB_TABLE || config.dynamodbTable

@@ -55,6 +55,7 @@ function defaultSettings() {
     retentionDays: 30,
     startAtLogin: true,
     deviceName: os.hostname(),
+    deviceId: crypto.randomBytes(16).toString('hex'),
   }
 }
 
@@ -345,6 +346,31 @@ async function apiRequest(route, options = {}) {
   return response
 }
 
+async function reportBackupStatus(extra = {}) {
+  if (!tokens?.idToken) return
+  try {
+    await apiRequest('/api/desktop/status', {
+      method: 'POST',
+      body: JSON.stringify({
+        deviceId: settings.deviceId || crypto.createHash('sha256').update(`${os.hostname()}:${userData()}`).digest('hex').slice(0, 32),
+        deviceName: slug(settings.deviceName),
+        active: Boolean(tokens?.idToken && settings.folders.length && (settings.backupOnChange || settings.dailyBackup)),
+        folders: settings.folders,
+        lastBackupAt: settings.lastBackupAt,
+        nextBackupAt: settings.dailyBackup && settings.folders.length
+          ? nextNightlyRun({ lastDailyBackup: settings.lastDailyBackup, backupTime: settings.backupTime }).toISOString()
+          : undefined,
+        filesBackedUp: Object.keys(manifest).filter(key => manifest[key]?.device === slug(settings.deviceName)).length,
+        ...extra,
+      }),
+    })
+  } catch (error) {
+    if (!(error instanceof SessionExpiredError)) {
+      notify(`Não foi possível atualizar o status do backup no site: ${error.message}`, 'error')
+    }
+  }
+}
+
 function slug(value) {
   return value.normalize('NFC').replace(/[\\/]/g, '-').replace(/[^\p{L}\p{N}._ -]/gu, '-').trim() || 'computador'
 }
@@ -405,29 +431,48 @@ async function uploadBackupFile(filePath, root, snapshot = 'current') {
       folder,
       name: path.basename(filePath),
       mime: 'application/octet-stream',
+      size: stat.size,
     }),
   }).then(response => response.json())
 
-  const request = require('node:https')
-  await new Promise((resolve, reject) => {
+  try {
     const target = new URL(result.url)
-    const outgoing = request.request(target, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'Content-Length': stat.size,
-      },
-    }, response => {
-      response.resume()
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        reject(new Error(`S3 recusou o arquivo "${path.basename(filePath)}" (${response.statusCode}).`))
-      } else {
-        resolve()
-      }
+    await new Promise((resolve, reject) => {
+      const request = target.protocol === 'https:' ? require('node:https') : require('node:http')
+      const outgoing = request.request(target, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': stat.size,
+        },
+      }, response => {
+        response.resume()
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          reject(new Error(`S3 recusou o arquivo "${path.basename(filePath)}" (${response.statusCode}).`))
+        } else {
+          resolve()
+        }
+      })
+      outgoing.once('error', reject)
+      fs.createReadStream(filePath).once('error', reject).pipe(outgoing)
     })
-    outgoing.once('error', reject)
-    fs.createReadStream(filePath).once('error', reject).pipe(outgoing)
-  })
+    await apiRequest('/api/files/upload/finalize', {
+      method: 'POST',
+      body: JSON.stringify({ key: result.key, uploaded: true }),
+    })
+  } catch (error) {
+    if (result.key) {
+      try {
+        await apiRequest('/api/files/upload/finalize', {
+          method: 'POST',
+          body: JSON.stringify({ key: result.key, uploaded: false }),
+        })
+      } catch (finalizeError) {
+        notify(`Não foi possível liberar a reserva de upload: ${finalizeError.message}`, 'error')
+      }
+    }
+    throw error
+  }
 
   manifest[key] = snapshot === 'daily'
     ? { ...previous, device, dailyMtimeMs: stat.mtimeMs, dailySize: stat.size, dailyDate: date }
@@ -500,6 +545,10 @@ async function runFullBackup({ nightly = true } = {}) {
       if (settings.dailyBackup) await pruneOldSnapshots()
     }
     notify('Backup concluído.', 'success')
+    await reportBackupStatus({ lastError: '', lastBackupAt: settings.lastBackupAt })
+  } catch (error) {
+    await reportBackupStatus({ lastError: error.message || 'Falha ao executar o backup.' })
+    throw error
   } finally {
     powerSaveBlocker.stop(blocker)
   }
@@ -554,6 +603,7 @@ async function startWatcher() {
       }
     }, 60_000)
   }
+  await reportBackupStatus()
   void queueTask(() => runFullBackup({ nightly: false }))
 }
 
@@ -568,7 +618,7 @@ async function listBackups() {
     for (const file of result.files) output.push(file)
   }
   return output
-    .filter(file => file.key.includes(`/${BACKUP_ROOT}/`))
+    .filter(file => file.key.includes(`/${BACKUP_ROOT}/${slug(settings.deviceName)}/`))
     .sort((a, b) => b.modified.localeCompare(a.modified))
 }
 
@@ -647,10 +697,10 @@ async function getState() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 900,
-    height: 720,
-    minWidth: 720,
-    minHeight: 620,
+    width: 980,
+    height: 760,
+    minWidth: 780,
+    minHeight: 640,
     backgroundColor: '#f3f6fa',
     title: 'Cloud Seller Backup',
     webPreferences: {
@@ -709,6 +759,7 @@ app.on('activate', () => {
 ipcMain.handle('backup:get-state', getState)
 ipcMain.handle('backup:login', startLogin)
 ipcMain.handle('backup:logout', async () => {
+  await reportBackupStatus({ active: false, lastError: 'Aplicativo desconectado da conta.' })
   await clearSession()
   return { connected: false }
 })
@@ -721,12 +772,14 @@ ipcMain.handle('backup:select-folders', async () => {
   settings.folders = [...new Set([...settings.folders, ...result.filePaths.map(path.resolve)])]
   await writeJson(settingsPath(), settings)
   await startWatcher()
+  await reportBackupStatus()
   return settings.folders
 })
 ipcMain.handle('backup:remove-folder', async (_event, folder) => {
   settings.folders = settings.folders.filter(item => item !== folder)
   await writeJson(settingsPath(), settings)
   await startWatcher()
+  await reportBackupStatus()
   return settings.folders
 })
 ipcMain.handle('backup:save-settings', async (_event, next) => {
@@ -743,6 +796,7 @@ ipcMain.handle('backup:save-settings', async (_event, next) => {
   await writeJson(settingsPath(), settings)
   app.setLoginItemSettings({ openAtLogin: settings.startAtLogin })
   await startWatcher()
+  await reportBackupStatus()
   return settings
 })
 ipcMain.handle('backup:run-now', () => queueTask(() => runFullBackup({ nightly: true })))
