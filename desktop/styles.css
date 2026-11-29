@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 
 body {
-  min-width: 680px;
+  min-width: 360px;
   margin: 0;
   background:
     radial-gradient(circle at 85% 3%, rgba(52, 127, 211, .08), transparent 25%),
@@ -115,7 +115,7 @@ h1 {
   grid-template-columns: 12px 1fr;
   align-items: center;
   gap: 7px 10px;
-  padding: 16px;
+  padding: 14px;
   border: 1px solid #dfe7f0;
   border-radius: 11px;
   background: #fff;
@@ -153,9 +153,10 @@ h1 {
 
 .status-card .button,
 .status-card .text-button {
-  grid-column: 2;
-  justify-self: start;
-  margin-top: 5px;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: 100%;
+  margin-top: 2px;
 }
 
 .status-card #status-add-folder-button {
@@ -339,7 +340,9 @@ h1 {
 }
 
 .schedule-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
   gap: 25px;
   margin: 21px 0 0;
   padding: 13px 0 0;
@@ -560,6 +563,127 @@ code {
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.quick-backup-heading {
+  gap: 16px;
+}
+
+.quick-backup-heading > div {
+  min-width: 0;
+}
+
+.quick-backup-heading p,
+.quick-backup-heading h2 {
+  overflow-wrap: anywhere;
+}
+
+.folder-heading,
+.panel-heading,
+.quick-backup-heading {
+  border-radius: 8px;
+}
+
+.panel,
+.quick-backup-panel,
+.status-card {
+  transition: box-shadow .2s ease, border-color .2s ease;
+}
+
+.panel:focus-within,
+.quick-backup-panel:focus-within {
+  border-color: #cfdcef;
+  box-shadow: 0 12px 28px rgba(20,42,70,.055);
+}
+
+@media (max-width: 900px) {
+  main {
+    width: calc(100% - 36px);
+  }
+
+  .intro {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 20px;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 35px);
+  }
+
+  .schedule-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    height: 64px;
+    padding-inline: 14px;
+  }
+
+  .brand {
+    font-size: 15px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  #dashboard-button {
+    min-height: 36px;
+    max-width: 145px;
+    padding-inline: 10px;
+    font-size: 10px;
+  }
+
+  main {
+    width: calc(100% - 24px);
+    margin-top: 18px;
+  }
+
+  .intro {
+    grid-template-columns: 1fr;
+  }
+
+  .status-card {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .quick-backup-heading,
+  .panel-heading,
+  .folder-heading {
+    align-items: flex-start;
+  }
+
+  .quick-backup-heading {
+    flex-direction: column;
+  }
+
+  .quick-backup-heading > button {
+    width: 100%;
+  }
+
+  .quick-backup-status {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-options {
+    grid-template-columns: 1fr;
+  }
+
+  .actions-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .actions-row .button {
+    width: 100%;
+  }
+
+  footer {
+    line-height: 1.5;
+  }
 }
 
 @media (max-width: 760px) {
