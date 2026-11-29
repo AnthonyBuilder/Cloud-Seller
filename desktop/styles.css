@@ -158,6 +158,13 @@ h1 {
   margin-top: 5px;
 }
 
+.status-card #status-add-folder-button {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
 .button {
   min-height: 38px;
   display: inline-flex;

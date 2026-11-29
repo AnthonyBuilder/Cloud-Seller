@@ -36,6 +36,7 @@ function setConnected(connected, encryptedStorage = true) {
   elements.statusDot.classList.toggle('connected', connected)
   $('#login-button').classList.toggle('hidden', connected)
   $('#logout-button').classList.toggle('hidden', !connected)
+  $('#status-add-folder-button').disabled = !connected
   elements.backupNow.disabled = !connected || !appState?.settings.folders.length
   elements.refreshBackups.disabled = !connected
   renderFolders()
@@ -207,6 +208,16 @@ $('#add-folder-button').addEventListener('click', async () => {
 })
 
 $('#quick-add-folder-button').addEventListener('click', async () => {
+  try {
+    appState.settings.folders = await window.backupApi.selectFolders()
+    renderFolders()
+    await loadState()
+  } catch (error) {
+    showNotice(error.message, 'error')
+  }
+})
+
+$('#status-add-folder-button').addEventListener('click', async () => {
   try {
     appState.settings.folders = await window.backupApi.selectFolders()
     renderFolders()
