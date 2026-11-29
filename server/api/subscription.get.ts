@@ -2,8 +2,28 @@ import { canStartFreeTrial, getStoragePlans, getStorageUsageSummary } from '../u
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const record = await getSubscription(user.sub)
-  const usage = await getStorageUsageSummary(user.sub)
+  let record
+  let usage
+  try {
+    record = await getSubscription(user.sub)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Erro desconhecido'
+    throw createError({
+      statusCode: 503,
+      statusMessage: `Não foi possível consultar a assinatura no DynamoDB: ${detail.slice(0, 240)}`,
+      cause: error,
+    })
+  }
+  try {
+    usage = await getStorageUsageSummary(user.sub)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Erro desconhecido'
+    throw createError({
+      statusCode: 503,
+      statusMessage: `Não foi possível consultar o uso no S3: ${detail.slice(0, 240)}`,
+      cause: error,
+    })
+  }
 
   if (!record) {
     return {
