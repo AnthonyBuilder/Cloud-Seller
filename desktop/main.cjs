@@ -70,6 +70,15 @@ function defaultSettings() {
   }
 }
 
+function normalizeFolders(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value
+    .filter(folder => typeof folder === 'string')
+    .map(folder => folder.trim())
+    .filter(Boolean)
+    .map(folder => path.resolve(folder)))]
+}
+
 function notify(message, type = 'info') {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('backup:status', { message, type })
@@ -683,6 +692,7 @@ async function restoreFiles(keys) {
 
 async function getState() {
   if (!settings) settings = { ...defaultSettings(), ...await readJson(settingsPath(), {}) }
+  settings.folders = normalizeFolders(settings.folders)
   if (!manifest || !Object.keys(manifest).length) manifest = await readJson(manifestPath(), {})
   if (!tokens) tokens = await loadTokens()
   if (tokens?.idToken && tokens.expiresAt <= Date.now() + 60_000) {
@@ -750,6 +760,7 @@ function createTray() {
 
 app.whenReady().then(async () => {
   settings = { ...defaultSettings(), ...await readJson(settingsPath(), {}) }
+  settings.folders = normalizeFolders(settings.folders)
   manifest = await readJson(manifestPath(), {})
   tokens = await loadTokens()
   app.setLoginItemSettings({ openAtLogin: settings.startAtLogin })
@@ -787,8 +798,12 @@ ipcMain.handle('backup:select-folders', async () => {
     title: 'Selecione as pastas para backup',
     properties: ['openDirectory', 'multiSelections'],
   })
-  if (result.canceled) return settings.folders
-  settings.folders = [...new Set([...settings.folders, ...result.filePaths.map(path.resolve)])]
+  if (result.canceled) return normalizeFolders(settings.folders)
+  const selectedFolders = Array.isArray(result.filePaths)
+    ? normalizeFolders(result.filePaths)
+    : []
+  if (!selectedFolders.length) return normalizeFolders(settings.folders)
+  settings.folders = normalizeFolders([...normalizeFolders(settings.folders), ...selectedFolders])
   await writeJson(settingsPath(), settings)
   await startWatcher()
   await reportBackupStatus()

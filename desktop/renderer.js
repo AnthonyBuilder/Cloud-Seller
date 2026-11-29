@@ -36,14 +36,15 @@ function setConnected(connected, encryptedStorage = true) {
   elements.statusDot.classList.toggle('connected', connected)
   $('#login-button').classList.toggle('hidden', connected)
   $('#logout-button').classList.toggle('hidden', !connected)
-  elements.backupNow.disabled = !connected || !appState?.settings.folders.length
+  const folders = Array.isArray(appState?.settings?.folders) ? appState.settings.folders : []
+  elements.backupNow.disabled = !connected || folders.length === 0
   elements.refreshBackups.disabled = !connected
   renderFolders()
 }
 
 function renderFolders() {
   elements.folderList.replaceChildren()
-  const folders = appState?.settings.folders || []
+  const folders = Array.isArray(appState?.settings?.folders) ? appState.settings.folders : []
   elements.folderEmpty.classList.toggle('hidden', folders.length > 0)
   elements.backupNow.disabled = !appState?.connected || folders.length === 0
   const quickList = $('#quick-folder-list')
