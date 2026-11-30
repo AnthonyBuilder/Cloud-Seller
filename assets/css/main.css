@@ -2059,6 +2059,36 @@ h1 span,
   font-size: 16px;
 }
 
+.type-video {
+  background: #ede9fe;
+  color: #7c3aed;
+  font-size: 16px;
+}
+
+.type-audio {
+  background: #fff4d6;
+  color: #c27b16;
+  font-size: 16px;
+}
+
+.type-document {
+  background: #e8f1ff;
+  color: #3b73bd;
+  font-size: 16px;
+}
+
+.type-archive {
+  background: #fff0df;
+  color: #b86620;
+  font-size: 16px;
+}
+
+.type-other {
+  background: #edf0f4;
+  color: #65748a;
+  font-size: 16px;
+}
+
 .download-button {
   justify-self: end;
   min-width: 82px;
@@ -2824,6 +2854,31 @@ body {
 .type-spreadsheet {
   color: var(--fg-278064);
   background: var(--bg-e9f5ef);
+}
+
+.type-video {
+  color: #7c3aed;
+  background: #ede9fe;
+}
+
+.type-audio {
+  color: #b77813;
+  background: #fff4d6;
+}
+
+.type-document {
+  color: #3b73bd;
+  background: #e8f1ff;
+}
+
+.type-archive {
+  color: #a85d1d;
+  background: #fff0df;
+}
+
+.type-other {
+  color: #65748a;
+  background: #edf0f4;
 }
 
 .download-button {
@@ -7531,6 +7586,81 @@ body::before {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.account-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+
+.account-options article {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 82px;
+  padding: 11px;
+  border: 1px solid var(--bd-e4ebf3);
+  border-radius: 10px;
+  background: var(--bg-f8fafc);
+}
+
+.account-option-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--bg-eaf3fc);
+  color: var(--fg-1769bd);
+}
+
+.account-options article > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.account-options strong,
+.account-options small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-options strong {
+  color: var(--fg-263a52);
+  font-size: 12px;
+}
+
+.account-options small {
+  color: var(--fg-8491a4);
+  font-size: 10px;
+}
+
+.account-options article > a,
+.account-options article > button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--bd-e2eaf2);
+  border-radius: 8px;
+  background: var(--bg-fff);
+  color: var(--fg-64758a);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .account-overview,
+  .account-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 .backup-manager-page {

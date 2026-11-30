@@ -23,6 +23,48 @@ const accountInitials = computed(() => accountName.value
   .slice(0, 2)
   .map(part => part.charAt(0).toUpperCase())
   .join('') || 'CS')
+const accountPlan = ref('Essencial')
+const accountStorage = ref('100 GB')
+const accountUsedStorage = ref('Calculando...')
+const accountPlanStatus = ref('Plano ativo')
+
+async function loadProfileSummary() {
+  try {
+    const result = await $fetch<{
+      subscription: {
+        name: string
+        storage: string
+        status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+      } | null
+      usedBytes: number
+    }>('/api/subscription', { headers: authHeaders() })
+    if (result.subscription) {
+      accountPlan.value = result.subscription.name
+      accountStorage.value = result.subscription.storage
+      accountPlanStatus.value = result.subscription.status === 'active'
+        ? 'Plano ativo'
+        : result.subscription.status === 'trial'
+          ? 'Período de teste'
+          : result.subscription.status === 'expired'
+            ? 'Plano expirado'
+            : 'Pagamento pendente'
+    } else {
+      accountPlan.value = 'Sem plano'
+      accountStorage.value = '100 GB gratuitos'
+      accountPlanStatus.value = 'Sem assinatura'
+    }
+    const used = result.usedBytes
+    accountUsedStorage.value = used === 0
+      ? '0 B'
+      : used < 1024 ** 2
+        ? `${(used / 1024).toFixed(1)} KB`
+        : used < 1024 ** 3
+          ? `${(used / 1024 ** 2).toFixed(1)} MB`
+          : `${(used / 1024 ** 3).toFixed(1)} GB`
+  } catch {
+    accountUsedStorage.value = 'Indisponível'
+  }
+}
 
 function authHeaders() {
   return {
@@ -61,6 +103,7 @@ onMounted(async () => {
   } catch (caught) {
     handleError(caught, t('auth.account.loadFailed'))
   } finally {
+    await loadProfileSummary()
     loading.value = false
   }
 })
@@ -136,6 +179,10 @@ function groupedSecret(secret: string) {
   return secret.replace(/(.{4})/g, '$1 ').trim()
 }
 
+function scrollToSecurity() {
+  document.querySelector('#mfa-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
 function logout() {
   clearStoredSession()
   void navigateTo('/login')
@@ -167,9 +214,38 @@ function logout() {
 
       <template v-else>
         <section class="account-overview" aria-label="Resumo da conta">
-          <article><span>Conta</span><strong>Verificada</strong></article>
+          <article><span>Plano</span><strong>{{ accountPlan }}</strong></article>
           <article><span>Segurança</span><strong :class="mfaEnabled ? 'account-on' : 'account-off'">{{ mfaEnabled ? 'MFA ativo' : 'MFA desligado' }}</strong></article>
-          <article><span>E-mail</span><strong>{{ email || 'Não informado' }}</strong></article>
+          <article><span>Armazenamento</span><strong>{{ accountUsedStorage }} / {{ accountStorage }}</strong></article>
+        </section>
+
+        <section class="account-options" aria-label="Opções da conta">
+          <article>
+            <span class="account-option-icon"><IconSymbol name="credit-card" /></span>
+            <div>
+              <strong>Plano e pagamento</strong>
+              <small>{{ accountPlanStatus }} · {{ accountStorage }}</small>
+            </div>
+            <NuxtLink to="/subscription" aria-label="Abrir plano e pagamento"><IconSymbol name="arrow-right" /></NuxtLink>
+          </article>
+          <article>
+            <span class="account-option-icon"><IconSymbol name="cloud-upload" /></span>
+            <div>
+              <strong>Meus backups</strong>
+              <small>Computadores e sincronização</small>
+            </div>
+            <NuxtLink to="/backups" aria-label="Abrir backups"><IconSymbol name="arrow-right" /></NuxtLink>
+          </article>
+          <article>
+            <span class="account-option-icon"><IconSymbol name="shield" /></span>
+            <div>
+              <strong>Segurança da conta</strong>
+              <small>{{ mfaEnabled ? 'Autenticação em duas etapas ativa' : 'Proteja sua conta com MFA' }}</small>
+            </div>
+            <button type="button" aria-label="Configurar segurança" @click="scrollToSecurity">
+              <IconSymbol name="arrow-right" />
+            </button>
+          </article>
         </section>
 
         <section class="account-section" aria-labelledby="mfa-title">
