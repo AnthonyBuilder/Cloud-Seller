@@ -18,6 +18,7 @@ const devices = ref<DesktopBackup[]>([])
 const loading = ref(true)
 const syncing = ref(false)
 const error = ref('')
+const deactivatingDeviceId = ref('')
 let syncTimer: number | undefined
 
 useHead({ title: 'Backups - Cloud Seller' })
@@ -69,6 +70,35 @@ async function refreshBackups() {
   } finally {
     loading.value = false
     syncing.value = false
+  }
+}
+
+async function deactivateDevice(device: DesktopBackup) {
+  if (!device.active) {
+    const confirmed = window.confirm(`Desativar o computador "${device.deviceName}"? O dispositivo deixará de aparecer nesta página.`)
+    if (!confirmed) return
+  } else {
+    return
+  }
+
+  deactivatingDeviceId.value = device.deviceId
+  error.value = ''
+  try {
+    await $fetch('/api/desktop/status', {
+      method: 'DELETE',
+      headers: authHeaders(),
+      body: { deviceId: device.deviceId },
+    })
+    devices.value = devices.value.filter(item => item.deviceId !== device.deviceId)
+  } catch (caught) {
+    if (isUnauthorizedError(caught)) {
+      clearStoredSession()
+      await navigateTo('/login?reauth=1')
+      return
+    }
+    error.value = 'Não foi possível desativar este computador.'
+  } finally {
+    deactivatingDeviceId.value = ''
   }
 }
 
@@ -151,6 +181,15 @@ onUnmounted(() => {
               <span class="backup-manager-status" :class="{ active: device.active }">
                 {{ device.active ? 'Ativo' : 'Inativo' }}
               </span>
+              <button
+                v-if="!device.active"
+                class="backup-device-deactivate"
+                type="button"
+                :disabled="deactivatingDeviceId === device.deviceId"
+                @click="deactivateDevice(device)"
+              >
+                {{ deactivatingDeviceId === device.deviceId ? 'Desativando…' : 'Desativar' }}
+              </button>
             </div>
             <dl>
               <div><dt>Último backup</dt><dd>{{ formatDate(device.lastBackupAt) }}</dd></div>
