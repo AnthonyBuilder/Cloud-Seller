@@ -1115,7 +1115,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       <nav class="dashboard-nav" :aria-label="t('dash.nav.aria')">
         <NuxtLink to="/dashboard" :class="{ active: currentCollection === 'all' }"><IconSymbol name="grid" /> {{ t('dash.nav.files') }}</NuxtLink>
         <NuxtLink to="/dashboard?view=recent" :class="{ active: currentCollection === 'recent' }"><IconSymbol name="clock" /> {{ t('dash.nav.recent') }}</NuxtLink>
-        <NuxtLink to="/dashboard?view=favorites" :class="{ active: currentCollection === 'favorites' }"><IconSymbol name="star" /> {{ t('dash.nav.favorites') }}</NuxtLink>
+        <NuxtLink to="/favoritos" :class="{ active: route.path === '/favoritos' }"><IconSymbol name="star" /> {{ t('dash.nav.favorites') }}</NuxtLink>
         <NuxtLink to="/trash"><IconSymbol name="trash" /> {{ t('dash.nav.trash') }}</NuxtLink>
         <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> {{ t('dash.nav.backup') }}</NuxtLink>
         <NuxtLink to="/conta"><IconSymbol name="user" /> {{ t('dash.nav.account') }}</NuxtLink>
