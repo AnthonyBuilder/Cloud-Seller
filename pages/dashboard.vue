@@ -1177,6 +1177,38 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         {{ t('dash.alert.quota') }}
       </div>
 
+      <section class="dashboard-overview-cards" aria-label="Resumo da nuvem">
+        <article class="dashboard-overview-card">
+          <span class="dashboard-overview-card-icon"><IconSymbol name="folder" /></span>
+          <div>
+            <small>Armazenamento usado</small>
+            <strong>{{ formatSize(storageSummary?.usedBytes || 0) }}</strong>
+            <span>{{ storageSummary?.subscription?.storage || 'Plano não informado' }}</span>
+          </div>
+          <NuxtLink to="/subscription" aria-label="Gerenciar armazenamento"><IconSymbol name="arrow-right" /></NuxtLink>
+        </article>
+        <article class="dashboard-overview-card">
+          <span class="dashboard-overview-card-icon"><IconSymbol name="cloud-upload" /></span>
+          <div>
+            <small>Computadores protegidos</small>
+            <strong>{{ activeBackupCount }}</strong>
+            <span>{{ desktopBackups.length }} dispositivo{{ desktopBackups.length === 1 ? '' : 's' }} sincronizado{{ desktopBackups.length === 1 ? '' : 's' }}</span>
+          </div>
+          <NuxtLink to="/backups" aria-label="Abrir página de backups"><IconSymbol name="arrow-right" /></NuxtLink>
+        </article>
+        <article class="dashboard-overview-card">
+          <span class="dashboard-overview-card-icon"><IconSymbol name="document" /></span>
+          <div>
+            <small>Arquivos no armazenamento</small>
+            <strong>{{ totalFileCount }}</strong>
+            <span>{{ currentCollection === 'recent' ? 'Recentes' : currentCollection === 'favorites' ? 'Favoritos' : 'Todos os arquivos' }}</span>
+          </div>
+          <button type="button" aria-label="Enviar arquivos" :disabled="uploadBlocked || isUploading" @click="fileInput?.click()">
+            <IconSymbol name="upload" />
+          </button>
+        </article>
+      </section>
+
       <div class="dashboard-toolbar">
         <label class="file-search">
           <IconSymbol name="search" />
@@ -1197,6 +1229,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </div>
 
+      <div class="dashboard-information-grid">
       <section class="backup-status-panel" aria-labelledby="backup-status-title">
         <div class="backup-status-heading">
           <div>
@@ -1262,6 +1295,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </article>
         <span class="category-usage-total">{{ tp('dash.usage.total', totalFileCount) }}</span>
       </section>
+      </div>
 
       <div class="file-options-toolbar">
         <button
