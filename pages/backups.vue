@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 type DesktopBackup = {
   deviceId: string
@@ -24,7 +24,7 @@ let syncTimer: number | undefined
 useHead({ title: 'Backups - Cloud Seller' })
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return { Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}` }
 }
 
 function formatDate(value?: string) {
@@ -103,7 +103,7 @@ async function deactivateDevice(device: DesktopBackup) {
 }
 
 onMounted(async () => {
-  const idToken = localStorage.getItem('cloud-seller-id-token')
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
   if (!idToken || isJwtExpired(idToken)) {
     clearStoredSession()
     await navigateTo('/login?reauth=1')
@@ -147,6 +147,8 @@ onUnmounted(() => {
         <div class="dashboard-header-tools">
           <LocaleSwitcher />
           <ThemeToggle />
+          <NuxtLink class="folder-button" to="/conta">Minha conta</NuxtLink>
+          <NuxtLink class="folder-button" to="/subscription">Plano</NuxtLink>
           <button class="upload-button" type="button" :disabled="syncing" @click="refreshBackups">
             {{ syncing ? 'Sincronizando…' : 'Sincronizar' }}
           </button>

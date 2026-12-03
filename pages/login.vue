@@ -18,6 +18,19 @@ const mfaSession = ref('')
 const mfaCode = ref('')
 const resetCode = ref('')
 const newPassword = ref('')
+const rememberDevice = ref(true)
+
+function getStoredSessionValue(key: string) {
+  return localStorage.getItem(key) || sessionStorage.getItem(key)
+}
+
+function storeSessionValue(key: string, value: string) {
+  const persistent = rememberDevice.value
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(key)
+  }
+  ;(persistent ? localStorage : sessionStorage).setItem(key, value)
+}
 
 onMounted(async () => {
   const params = new URLSearchParams(window.location.search)
@@ -51,8 +64,8 @@ onMounted(async () => {
     return
   }
 
-  const idToken = localStorage.getItem('cloud-seller-id-token')
-  if (localStorage.getItem('cloud-seller-session') && idToken && !isJwtExpired(idToken)) {
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
+  if (getStoredSessionValue('cloud-seller-session') && idToken && !isJwtExpired(idToken)) {
     await navigateTo('/subscription')
   } else if (idToken) {
     clearStoredSession()
@@ -97,9 +110,9 @@ async function login() {
 }
 
 function finishLogin(normalizedEmail: string, idToken: string, accessToken: string) {
-  localStorage.setItem('cloud-seller-id-token', idToken)
-  localStorage.setItem('cloud-seller-access-token', accessToken)
-  localStorage.setItem('cloud-seller-session', JSON.stringify({
+  storeSessionValue('cloud-seller-id-token', idToken)
+  storeSessionValue('cloud-seller-access-token', accessToken)
+  storeSessionValue('cloud-seller-session', JSON.stringify({
     name: normalizedEmail.split('@')[0],
     email: normalizedEmail,
   }))
@@ -210,6 +223,11 @@ async function resetPassword() {
           <span class="auth-visual-icon"><IconSymbol name="cloud-upload" /></span>
           <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
           <p>{{ t('auth.login.p.login') }}</p>
+          <ul class="auth-visual-benefits">
+            <li><IconSymbol name="shield" /> Proteção por MFA</li>
+            <li><IconSymbol name="cloud-upload" /> Sincronização automática</li>
+            <li><IconSymbol name="folder" /> Seus arquivos em um só lugar</li>
+          </ul>
         </div>
         <div class="auth-visual-grid">
           <span></span><span></span><span></span><span></span>
@@ -262,6 +280,10 @@ async function resetPassword() {
                 {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
               </button>
             </span>
+          </label>
+          <label class="auth-remember">
+            <input v-model="rememberDevice" type="checkbox" />
+            <span>Lembrar este dispositivo</span>
           </label>
           <button class="button button-primary auth-submit" type="submit" :disabled="loading">
             {{ loading ? t('auth.login.submitLoading') : t('auth.login.submit') }}

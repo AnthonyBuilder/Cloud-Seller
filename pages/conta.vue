@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
-import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 const { t } = useT()
 
@@ -68,8 +68,8 @@ async function loadProfileSummary() {
 
 function authHeaders() {
   return {
-    Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}`,
-    'x-access-token': localStorage.getItem('cloud-seller-access-token') || '',
+    Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}`,
+    'x-access-token': getStoredSessionValue('cloud-seller-access-token') || '',
   }
 }
 
@@ -83,15 +83,15 @@ function handleError(caught: unknown, fallback: string) {
 }
 
 onMounted(async () => {
-  const idToken = localStorage.getItem('cloud-seller-id-token')
-  const accessToken = localStorage.getItem('cloud-seller-access-token')
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
+  const accessToken = getStoredSessionValue('cloud-seller-access-token')
   if (!idToken || !accessToken || isJwtExpired(idToken)) {
     clearStoredSession()
     await navigateTo('/login?reauth=1')
     return
   }
   try {
-    const session = JSON.parse(localStorage.getItem('cloud-seller-session') || '{}') as { name?: string; email?: string }
+    const session = JSON.parse(getStoredSessionValue('cloud-seller-session') || '{}') as { name?: string; email?: string }
     email.value = session.email || ''
     accountName.value = session.name?.trim() || email.value.split('@')[0] || 'Cliente Cloud Seller'
   } catch {

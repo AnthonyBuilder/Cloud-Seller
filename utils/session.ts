@@ -4,6 +4,10 @@ const SESSION_KEYS = [
   'cloud-seller-access-token',
 ]
 
+export function getStoredSessionValue(key: string) {
+  return localStorage.getItem(key) || sessionStorage.getItem(key)
+}
+
 export function isJwtExpired(token: string) {
   try {
     const payload = token.split('.')[1]
@@ -20,6 +24,7 @@ export function isJwtExpired(token: string) {
 export function clearStoredSession() {
   for (const key of SESSION_KEYS) {
     localStorage.removeItem(key)
+    sessionStorage.removeItem(key)
   }
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 import { getFileCategory, type FileCategory } from '~/utils/file-types'
 
 type CloudFile = {
@@ -24,12 +24,12 @@ const selectedIds = ref<string[]>([])
 useHead({ title: 'Favoritos - Cloud Seller' })
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return { Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}` }
 }
 
 function identityEmail() {
   try {
-    const session = JSON.parse(localStorage.getItem('cloud-seller-session') || '{}') as { email?: string }
+    const session = JSON.parse(getStoredSessionValue('cloud-seller-session') || '{}') as { email?: string }
     return session.email?.trim().toLowerCase() || 'unknown'
   } catch {
     return 'unknown'
@@ -141,7 +141,7 @@ const filteredFiles = computed(() => {
 })
 
 onMounted(async () => {
-  const idToken = localStorage.getItem('cloud-seller-id-token')
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
   if (!idToken || isJwtExpired(idToken)) {
     clearStoredSession()
     await navigateTo('/login?reauth=1')

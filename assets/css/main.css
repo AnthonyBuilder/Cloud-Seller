@@ -9763,3 +9763,395 @@ h1, h2, h3, h4, p, li {
     min-height: 38px;
   }
 }
+
+/* ---- Login: informações e opções rápidas ---- */
+.auth-visual-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-visual-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #dcecff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.auth-visual-benefits .icon-symbol {
+  width: 16px;
+  height: 16px;
+  color: #9bd4f5;
+}
+
+.auth-layout .auth-remember {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-layout .auth-remember input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--ui-accent);
+  box-shadow: none;
+}
+
+/* ---- Dashboard: identidade e plano do cliente ---- */
+.dashboard-client-summary {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(150px, .8fr) minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin: 14px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background:
+    linear-gradient(120deg, var(--ui-surface), var(--ui-surface-2));
+  box-shadow: 0 10px 28px rgba(25, 58, 91, .045);
+}
+
+.dashboard-client-profile,
+.dashboard-client-plan,
+.dashboard-client-storage,
+.dashboard-client-actions {
+  min-width: 0;
+}
+
+.dashboard-client-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-client-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1769bd;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 7px 18px rgba(23, 105, 189, .18);
+}
+
+.dashboard-client-profile > div,
+.dashboard-client-plan,
+.dashboard-client-storage {
+  display: grid;
+  gap: 3px;
+}
+
+.dashboard-client-profile small,
+.dashboard-client-plan small,
+.dashboard-client-storage small {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+
+.dashboard-client-profile strong,
+.dashboard-client-plan strong {
+  overflow: hidden;
+  color: var(--ui-text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-client-profile span,
+.dashboard-client-plan span {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-client-storage {
+  gap: 8px;
+}
+
+.dashboard-client-storage > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.dashboard-client-storage strong {
+  color: var(--ui-text);
+  font-size: 13px;
+}
+
+.dashboard-client-storage-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-border);
+}
+
+.dashboard-client-storage-bar span {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #347dbd, #55ae9a);
+}
+
+.dashboard-client-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.dashboard-client-actions a {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.dashboard-client-actions a:hover {
+  border-color: #93bbdf;
+  color: var(--ui-accent);
+}
+
+.dashboard-client-actions .icon-symbol {
+  width: 15px;
+  height: 15px;
+}
+
+.dashboard-account-menu {
+  position: relative;
+}
+
+.dashboard-account-popover {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 260px;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 18px 44px rgba(23, 48, 75, .16);
+}
+
+.dashboard-account-profile {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 4px;
+  padding: 10px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.dashboard-account-profile strong {
+  color: var(--ui-text);
+  font-size: 14px;
+}
+
+.dashboard-account-profile span {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.dashboard-account-popover a,
+.dashboard-account-popover button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dashboard-account-popover a:hover,
+.dashboard-account-popover button:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-accent);
+}
+
+.dashboard-account-popover .icon-symbol {
+  width: 16px;
+  height: 16px;
+}
+
+.dashboard-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.dashboard-shortcut-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 82px;
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(25, 58, 91, .04);
+}
+
+.dashboard-shortcut-card:hover {
+  border-color: #a3bfd8;
+  transform: translateY(-1px);
+}
+
+.dashboard-shortcut-card > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.dashboard-shortcut-card strong {
+  font-size: 13px;
+}
+
+.dashboard-shortcut-card small {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-shortcut-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--ui-surface-2);
+  color: var(--ui-accent);
+}
+
+.dashboard-shortcut-card > .icon-symbol {
+  width: 16px;
+  height: 16px;
+  color: var(--ui-muted);
+}
+
+.subscription-topbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -12px 0 18px;
+}
+
+.subscription-topbar a {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.subscription-topbar a:hover {
+  border-color: #a3bfd8;
+  color: var(--ui-accent);
+}
+
+.subscription-topbar .icon-symbol {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 1100px) {
+  .dashboard-client-summary {
+    grid-template-columns: minmax(220px, 1fr) minmax(180px, .8fr);
+  }
+
+  .dashboard-client-actions {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-shortcuts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .auth-visual-benefits {
+    display: none;
+  }
+
+  .dashboard-client-summary {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .dashboard-client-plan {
+    padding-top: 10px;
+    border-top: 1px solid var(--ui-border);
+  }
+
+  .dashboard-client-actions {
+    grid-column: auto;
+  }
+
+  .dashboard-account-popover {
+    position: fixed;
+    top: 70px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .subscription-topbar {
+    justify-content: stretch;
+  }
+
+  .subscription-topbar a {
+    flex: 1;
+    justify-content: center;
+  }
+}
