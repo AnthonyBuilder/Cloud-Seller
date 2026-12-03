@@ -1,18 +1,43 @@
 <script setup lang="ts">
+import { clearStoredSession, getStoredSessionValue, isJwtExpired } from '~/utils/session'
+
 const menuOpen = ref(false)
+const accountMenuOpen = ref(false)
 const isScrolled = ref(false)
+const loggedIn = ref(false)
+const sessionName = ref('')
+const sessionEmail = ref('')
 const route = useRoute()
 const { t } = useT()
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false
+  accountMenuOpen.value = false
 })
 
 function updateScrollState() {
   isScrolled.value = window.scrollY > 24
 }
 
+function logout() {
+  clearStoredSession()
+  accountMenuOpen.value = false
+  void navigateTo('/login')
+}
+
 onMounted(() => {
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
+  const stored = getStoredSessionValue('cloud-seller-session')
+  loggedIn.value = Boolean(idToken && stored && !isJwtExpired(idToken))
+  if (loggedIn.value && stored) {
+    try {
+      const session = JSON.parse(stored) as { name?: string; email?: string }
+      sessionName.value = session.name || 'Cliente'
+      sessionEmail.value = session.email || ''
+    } catch {
+      sessionName.value = 'Cliente'
+    }
+  }
   updateScrollState()
   window.addEventListener('scroll', updateScrollState, { passive: true })
 })
@@ -40,10 +65,37 @@ onBeforeUnmount(() => {
     <LocaleSwitcher class="header-locale-switcher" />
     <ThemeToggle class="header-theme-toggle" />
 
-    <NuxtLink class="button button-small button-outline header-action" to="/login" :aria-label="t('marketing.header.accessLabel')" :title="t('marketing.header.accessLabel')">
+    <NuxtLink v-if="loggedIn" class="button button-small button-outline header-action" to="/dashboard" aria-label="Abrir meus arquivos" title="Abrir meus arquivos">
+      <span class="header-action-label">Meu painel</span>
+      <IconSymbol name="grid" />
+    </NuxtLink>
+    <NuxtLink v-else class="button button-small button-outline header-action" to="/login" :aria-label="t('marketing.header.accessLabel')" :title="t('marketing.header.accessLabel')">
       <span class="header-action-label">{{ t('marketing.header.signIn') }}</span>
       <IconSymbol name="user" />
     </NuxtLink>
+
+    <div v-if="loggedIn" class="site-account-menu">
+      <button
+        class="site-account-button"
+        type="button"
+        :aria-expanded="accountMenuOpen"
+        aria-label="Abrir opções da conta"
+        @click="accountMenuOpen = !accountMenuOpen"
+      >
+        {{ sessionName.charAt(0).toUpperCase() || 'C' }}
+      </button>
+      <div v-if="accountMenuOpen" class="site-account-popover">
+        <div>
+          <strong>{{ sessionName }}</strong>
+          <span>{{ sessionEmail || 'Conta Cloud Seller' }}</span>
+        </div>
+        <NuxtLink to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
+        <NuxtLink to="/subscription"><IconSymbol name="credit-card" /> Assinatura</NuxtLink>
+        <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> Backups</NuxtLink>
+        <NuxtLink to="/trash"><IconSymbol name="trash" /> Lixeira</NuxtLink>
+        <button type="button" @click="logout"><IconSymbol name="close" /> Sair</button>
+      </div>
+    </div>
 
     <button
       class="menu-toggle"

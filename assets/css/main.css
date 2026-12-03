@@ -10155,3 +10155,326 @@ h1, h2, h3, h4, p, li {
     justify-content: center;
   }
 }
+
+/* ---- Início autenticado: painel simples e completo do cliente ---- */
+.client-home {
+  padding-top: 38px;
+  padding-bottom: 56px;
+}
+
+.client-home-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.client-home-heading h1 {
+  margin: 8px 0 4px;
+  color: var(--ui-text);
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: -.04em;
+}
+
+.client-home-heading p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+
+.client-home-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.client-home-overview article {
+  min-width: 0;
+  min-height: 118px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  box-shadow: 0 12px 32px rgba(25, 58, 91, .055);
+}
+
+.client-home-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--ui-surface-2);
+  color: var(--ui-accent);
+}
+
+.client-home-icon .icon-symbol {
+  width: 20px;
+  height: 20px;
+}
+
+.client-home-overview article > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.client-home-overview small,
+.client-home-overview span {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.client-home-overview strong {
+  overflow: hidden;
+  color: var(--ui-text);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-home-overview article > a {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  color: var(--ui-muted);
+}
+
+.client-home-overview article > a:hover {
+  border-color: #9bbad7;
+  color: var(--ui-accent);
+}
+
+.client-home-storage {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+}
+
+.client-home-storage > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+}
+
+.client-home-storage strong {
+  color: var(--ui-text);
+}
+
+.client-home-storage-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-border);
+}
+
+.client-home-storage-bar span {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #347dbd, #55ae9a);
+  transition: width .35s ease;
+}
+
+.client-home-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.client-home-options a {
+  min-width: 0;
+  min-height: 88px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(25, 58, 91, .04);
+}
+
+.client-home-options a:hover {
+  border-color: #9bbad7;
+  transform: translateY(-1px);
+}
+
+.client-home-options a > span {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--ui-surface-2);
+  color: var(--ui-accent);
+}
+
+.client-home-options a > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.client-home-options strong,
+.client-home-options small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-home-options strong {
+  font-size: 13.5px;
+}
+
+.client-home-options small {
+  color: var(--ui-muted);
+  font-size: 11.5px;
+}
+
+.client-home-options a > .icon-symbol {
+  width: 16px;
+  height: 16px;
+  color: var(--ui-muted);
+}
+
+.site-account-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.site-account-button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--ui-surface);
+  border-radius: 50%;
+  background: #1769bd;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(23, 105, 189, .18);
+}
+
+.site-account-popover {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 260px;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 18px 44px rgba(23, 48, 75, .16);
+}
+
+.site-account-popover > div {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 4px;
+  padding: 10px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.site-account-popover > div strong {
+  color: var(--ui-text);
+  font-size: 14px;
+}
+
+.site-account-popover > div span {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.site-account-popover a,
+.site-account-popover button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site-account-popover a:hover,
+.site-account-popover button:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-accent);
+}
+
+.site-account-popover .icon-symbol {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 900px) {
+  .client-home-overview,
+  .client-home-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .client-home {
+    padding-top: 24px;
+  }
+
+  .client-home-heading {
+    align-items: flex-start;
+  }
+
+  .client-home-heading .button {
+    flex: 0 0 auto;
+  }
+
+  .client-home-heading h1 {
+    font-size: 30px;
+  }
+
+  .client-home-overview,
+  .client-home-options {
+    grid-template-columns: 1fr;
+  }
+
+  .site-account-popover {
+    position: fixed;
+    top: 70px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
