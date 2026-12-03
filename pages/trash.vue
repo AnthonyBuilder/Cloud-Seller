@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
-import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 const { t, tp, locale } = useT()
 
@@ -25,7 +25,7 @@ const error = ref('')
 const notice = ref('')
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return { Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}` }
 }
 
 function handleError(caught: unknown, fallback: string) {
@@ -80,7 +80,7 @@ async function load() {
 }
 
 onMounted(async () => {
-  const idToken = localStorage.getItem('cloud-seller-id-token')
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
   if (!idToken || isJwtExpired(idToken)) {
     clearStoredSession()
     await navigateTo('/login?reauth=1')

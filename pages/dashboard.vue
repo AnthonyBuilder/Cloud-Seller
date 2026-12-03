@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
 import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
-import { clearStoredSession, isUnauthorizedError, isJwtExpired } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isUnauthorizedError, isJwtExpired } from '~/utils/session'
 
 const { t, tp, locale } = useT()
 
@@ -118,6 +118,7 @@ const typeFilter = ref<FileCategory | 'all'>('all')
 const showOrganizationControls = ref(false)
 const favoriteFileIds = ref<string[]>([])
 const selectedFileIds = ref<string[]>([])
+const showAccountMenu = ref(false)
 const bulkActionRunning = ref(false)
 const bulkProgress = ref('')
 const managementTarget = ref<ManagementTarget | null>(null)
@@ -131,7 +132,7 @@ let trialExpiryTimer: number | undefined
 let desktopBackupSyncTimer: number | undefined
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return { Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}` }
 }
 
 function favoriteStorageKey() {
@@ -446,8 +447,8 @@ watch(() => route.query.view, (view) => {
 watch([search, typeFilter, sortOption], clearSelection)
 
 onMounted(async () => {
-  const stored = localStorage.getItem('cloud-seller-session')
-  const idToken = localStorage.getItem('cloud-seller-id-token')
+  const stored = getStoredSessionValue('cloud-seller-session')
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
   if (!stored || !idToken || isJwtExpired(idToken)) {
     clearStoredSession()
     await navigateTo('/login?reauth=1')
@@ -1150,7 +1151,28 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <div class="dashboard-header-tools">
           <LocaleSwitcher />
           <ThemeToggle />
-          <div class="user-avatar">{{ session?.name?.charAt(0).toUpperCase() || 'U' }}</div>
+          <div class="dashboard-account-menu">
+            <button
+              class="user-avatar"
+              type="button"
+              :aria-expanded="showAccountMenu"
+              aria-label="Abrir opções da conta"
+              @click="showAccountMenu = !showAccountMenu"
+            >
+              {{ session?.name?.charAt(0).toUpperCase() || 'U' }}
+            </button>
+            <div v-if="showAccountMenu" class="dashboard-account-popover">
+              <div class="dashboard-account-profile">
+                <strong>{{ session?.name || 'Cliente' }}</strong>
+                <span>{{ session?.email || 'Conta Cloud Seller' }}</span>
+              </div>
+              <NuxtLink to="/conta" @click="showAccountMenu = false"><IconSymbol name="user" /> Minha conta</NuxtLink>
+              <NuxtLink to="/subscription" @click="showAccountMenu = false"><IconSymbol name="credit-card" /> Plano e pagamento</NuxtLink>
+              <NuxtLink to="/backups" @click="showAccountMenu = false"><IconSymbol name="cloud-upload" /> Meus backups</NuxtLink>
+              <NuxtLink to="/trash" @click="showAccountMenu = false"><IconSymbol name="trash" /> Lixeira</NuxtLink>
+              <button type="button" @click="logout"><IconSymbol name="close" /> Sair da conta</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -1176,6 +1198,30 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       >
         {{ t('dash.alert.quota') }}
       </div>
+
+      <section class="dashboard-client-summary" aria-label="Resumo da conta do cliente">
+        <div class="dashboard-client-profile">
+          <span class="dashboard-client-avatar">{{ session?.name?.charAt(0).toUpperCase() || 'U' }}</span>
+          <div>
+            <small>Conta ativa</small>
+            <strong>{{ session?.name || 'Cliente Cloud Seller' }}</strong>
+            <span>{{ session?.email || 'E-mail não informado' }}</span>
+          </div>
+        </div>
+        <div class="dashboard-client-plan">
+          <small>Plano atual</small>
+          <strong>{{ storageSummary?.subscription?.name || 'Sem plano ativo' }}</strong>
+          <span>{{ storageSummary?.subscription?.status === 'trial' ? 'Período de teste' : storageSummary?.subscription?.status === 'active' ? 'Assinatura ativa' : 'Configuração necessária' }}</span>
+        </div>
+        <div class="dashboard-client-storage">
+          <div><small>Armazenamento</small><strong>{{ formatSize(storageSummary?.usedBytes || 0) }} de {{ storageSummary?.subscription?.storage || '—' }}</strong></div>
+          <div class="dashboard-client-storage-bar"><span :style="{ width: `${storagePercent}%` }" /></div>
+        </div>
+        <div class="dashboard-client-actions">
+          <NuxtLink to="/conta"><IconSymbol name="shield" /> Segurança</NuxtLink>
+          <NuxtLink to="/subscription"><IconSymbol name="credit-card" /> Assinatura</NuxtLink>
+        </div>
+      </section>
 
       <section class="dashboard-overview-cards" aria-label="Resumo da nuvem">
         <article class="dashboard-overview-card">
@@ -1207,6 +1253,24 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             <IconSymbol name="upload" />
           </button>
         </article>
+      </section>
+
+      <section class="dashboard-shortcuts" aria-label="Atalhos de gerenciamento">
+        <NuxtLink to="/subscription" class="dashboard-shortcut-card">
+          <span class="dashboard-shortcut-icon"><IconSymbol name="credit-card" /></span>
+          <div><strong>Assinatura e pagamento</strong><small>Alterar plano, ciclo e método de cobrança</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/backups" class="dashboard-shortcut-card">
+          <span class="dashboard-shortcut-icon"><IconSymbol name="cloud-upload" /></span>
+          <div><strong>Backup dos computadores</strong><small>Sincronização e pastas protegidas</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/conta" class="dashboard-shortcut-card">
+          <span class="dashboard-shortcut-icon"><IconSymbol name="shield" /></span>
+          <div><strong>Segurança da conta</strong><small>Verificação em duas etapas e preferências</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
       </section>
 
       <div class="dashboard-toolbar">

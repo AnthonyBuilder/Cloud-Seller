@@ -18,6 +18,19 @@ const mfaSession = ref('')
 const mfaCode = ref('')
 const resetCode = ref('')
 const newPassword = ref('')
+const rememberDevice = ref(true)
+
+function getStoredSessionValue(key: string) {
+  return localStorage.getItem(key) || sessionStorage.getItem(key)
+}
+
+function storeSessionValue(key: string, value: string) {
+  const persistent = rememberDevice.value
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(key)
+  }
+  ;(persistent ? localStorage : sessionStorage).setItem(key, value)
+}
 
 onMounted(async () => {
   const params = new URLSearchParams(window.location.search)
@@ -51,8 +64,8 @@ onMounted(async () => {
     return
   }
 
-  const idToken = localStorage.getItem('cloud-seller-id-token')
-  if (localStorage.getItem('cloud-seller-session') && idToken && !isJwtExpired(idToken)) {
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
+  if (getStoredSessionValue('cloud-seller-session') && idToken && !isJwtExpired(idToken)) {
     await navigateTo('/subscription')
   } else if (idToken) {
     clearStoredSession()
@@ -97,9 +110,9 @@ async function login() {
 }
 
 function finishLogin(normalizedEmail: string, idToken: string, accessToken: string) {
-  localStorage.setItem('cloud-seller-id-token', idToken)
-  localStorage.setItem('cloud-seller-access-token', accessToken)
-  localStorage.setItem('cloud-seller-session', JSON.stringify({
+  storeSessionValue('cloud-seller-id-token', idToken)
+  storeSessionValue('cloud-seller-access-token', accessToken)
+  storeSessionValue('cloud-seller-session', JSON.stringify({
     name: normalizedEmail.split('@')[0],
     email: normalizedEmail,
   }))
@@ -202,170 +215,194 @@ async function resetPassword() {
       <span>cloud seller<span class="brand-dot">.</span></span>
     </a>
 
-    <section class="auth-card" aria-labelledby="login-title">
-      <div>
-        <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
-        <h1 id="login-title">
-          {{ t(`auth.login.h1.${mode}`) }}
-        </h1>
-        <p>
-          {{ t(`auth.login.p.${mode}`) }}
+    <section class="auth-layout">
+      <aside class="auth-visual" aria-hidden="true">
+        <div class="auth-visual-orb auth-visual-orb-one"></div>
+        <div class="auth-visual-orb auth-visual-orb-two"></div>
+        <div class="auth-visual-content">
+          <span class="auth-visual-icon"><IconSymbol name="cloud-upload" /></span>
+          <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
+          <p>{{ t('auth.login.p.login') }}</p>
+          <ul class="auth-visual-benefits">
+            <li><IconSymbol name="shield" /> Proteção por MFA</li>
+            <li><IconSymbol name="cloud-upload" /> Sincronização automática</li>
+            <li><IconSymbol name="folder" /> Seus arquivos em um só lugar</li>
+          </ul>
+        </div>
+        <div class="auth-visual-grid">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </aside>
+
+      <section class="auth-card" aria-labelledby="login-title">
+        <div>
+          <span class="eyebrow">{{ t('auth.eyebrow') }}</span>
+          <h1 id="login-title">
+            {{ t(`auth.login.h1.${mode}`) }}
+          </h1>
+          <p>
+            {{ t(`auth.login.p.${mode}`) }}
+          </p>
+        </div>
+
+        <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
+        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+
+        <form v-if="mode === 'login'" class="auth-form" @submit.prevent="login">
+          <label>
+            {{ t('auth.field.email') }}
+            <input
+              v-model="email"
+              type="email"
+              :placeholder="t('auth.field.emailPlaceholder')"
+              autocomplete="username"
+              autocapitalize="off"
+              maxlength="254"
+              required
+            />
+          </label>
+          <label>
+            {{ t('auth.field.password') }}
+            <span class="auth-password-field">
+              <input
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                :placeholder="t('auth.login.passwordPlaceholder')"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                class="auth-password-toggle"
+                type="button"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              >
+                {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
+              </button>
+            </span>
+          </label>
+          <label class="auth-remember">
+            <input v-model="rememberDevice" type="checkbox" />
+            <span>Lembrar este dispositivo</span>
+          </label>
+          <button class="button button-primary auth-submit" type="submit" :disabled="loading">
+            {{ loading ? t('auth.login.submitLoading') : t('auth.login.submit') }}
+            <IconSymbol v-if="!loading" name="arrow-right" />
+          </button>
+          <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''; confirmationRequired = false">
+            {{ t('auth.login.forgotLink') }}
+          </button>
+        </form>
+
+        <form v-else-if="mode === 'mfa'" class="auth-form" @submit.prevent="submitMfa">
+          <label>
+            {{ t('auth.login.mfaCodeLabel') }}
+            <input
+              v-model="mfaCode"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              maxlength="7"
+              required
+            />
+          </label>
+          <button class="button button-primary auth-submit" type="submit" :disabled="loading">
+            {{ loading ? t('auth.login.mfaLoading') : t('auth.login.mfaSubmit') }}
+            <IconSymbol v-if="!loading" name="arrow-right" />
+          </button>
+          <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''; mfaSession = ''">
+            {{ t('auth.login.back') }}
+          </button>
+        </form>
+
+        <form v-else-if="mode === 'forgot'" class="auth-form" @submit.prevent="requestPasswordReset">
+          <label>
+            {{ t('auth.field.email') }}
+            <input
+              v-model="email"
+              type="email"
+              :placeholder="t('auth.field.emailPlaceholder')"
+              autocomplete="email"
+              autocapitalize="off"
+              maxlength="254"
+              required
+            />
+          </label>
+          <button class="button button-primary auth-submit" type="submit" :disabled="loading">
+            {{ loading ? t('auth.login.forgotLoading') : t('auth.login.forgotSubmit') }}
+            <IconSymbol v-if="!loading" name="arrow-right" />
+          </button>
+          <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''">
+            {{ t('auth.login.back') }}
+          </button>
+        </form>
+
+        <form v-else class="auth-form" @submit.prevent="resetPassword">
+          <label>
+            {{ t('auth.field.email') }}
+            <input v-model="email" type="email" autocomplete="email" maxlength="254" required />
+          </label>
+          <label>
+            {{ t('auth.login.resetCodeLabel') }}
+            <input
+              v-model="resetCode"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              maxlength="6"
+              pattern="[0-9]{6}"
+              required
+            />
+          </label>
+          <label>
+            {{ t('auth.login.newPassword') }}
+            <span class="auth-password-field">
+              <input
+                v-model="newPassword"
+                :type="showPassword ? 'text' : 'password'"
+                :placeholder="t('auth.login.newPasswordPlaceholder')"
+                autocomplete="new-password"
+                minlength="12"
+                required
+              />
+              <button
+                class="auth-password-toggle"
+                type="button"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              >
+                {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
+              </button>
+            </span>
+          </label>
+          <p class="auth-hint">{{ t('auth.password.hint') }}</p>
+          <button class="button button-primary auth-submit" type="submit" :disabled="loading">
+            {{ loading ? t('auth.login.resetLoading') : t('auth.login.resetSubmit') }}
+            <IconSymbol v-if="!loading" name="arrow-right" />
+          </button>
+        </form>
+
+        <p v-if="confirmationRequired && mode === 'login'" class="auth-switch">
+          <NuxtLink
+            class="auth-link"
+            :to="{ path: '/register', query: { confirm: '1', email: email.trim().toLowerCase() } }"
+          >
+            {{ t('auth.login.confirmEmail') }}
+          </NuxtLink>
         </p>
-      </div>
 
-      <p v-if="notice" class="auth-success" role="status">{{ notice }}</p>
-      <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
-
-      <form v-if="mode === 'login'" class="auth-form" @submit.prevent="login">
-        <label>
-          {{ t('auth.field.email') }}
-          <input
-            v-model="email"
-            type="email"
-            :placeholder="t('auth.field.emailPlaceholder')"
-            autocomplete="username"
-            autocapitalize="off"
-            maxlength="254"
-            required
-          />
-        </label>
-        <label>
-          {{ t('auth.field.password') }}
-          <span class="auth-password-field">
-            <input
-              v-model="password"
-              :type="showPassword ? 'text' : 'password'"
-              :placeholder="t('auth.login.passwordPlaceholder')"
-              autocomplete="current-password"
-              required
-            />
-            <button
-              class="auth-password-toggle"
-              type="button"
-              :aria-pressed="showPassword"
-              @click="showPassword = !showPassword"
-            >
-              {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
-            </button>
-          </span>
-        </label>
-        <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? t('auth.login.submitLoading') : t('auth.login.submit') }}
-          <IconSymbol v-if="!loading" name="arrow-right" />
-        </button>
-        <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''; confirmationRequired = false">
-          {{ t('auth.login.forgotLink') }}
-        </button>
-      </form>
-
-      <form v-else-if="mode === 'mfa'" class="auth-form" @submit.prevent="submitMfa">
-        <label>
-          {{ t('auth.login.mfaCodeLabel') }}
-          <input
-            v-model="mfaCode"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            placeholder="000000"
-            maxlength="7"
-            required
-          />
-        </label>
-        <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? t('auth.login.mfaLoading') : t('auth.login.mfaSubmit') }}
-          <IconSymbol v-if="!loading" name="arrow-right" />
-        </button>
-        <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''; mfaSession = ''">
-          {{ t('auth.login.back') }}
-        </button>
-      </form>
-
-      <form v-else-if="mode === 'forgot'" class="auth-form" @submit.prevent="requestPasswordReset">
-        <label>
-          {{ t('auth.field.email') }}
-          <input
-            v-model="email"
-            type="email"
-            :placeholder="t('auth.field.emailPlaceholder')"
-            autocomplete="email"
-            autocapitalize="off"
-            maxlength="254"
-            required
-          />
-        </label>
-        <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? t('auth.login.forgotLoading') : t('auth.login.forgotSubmit') }}
-          <IconSymbol v-if="!loading" name="arrow-right" />
-        </button>
-        <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'login'; error = ''; notice = ''">
-          {{ t('auth.login.back') }}
-        </button>
-      </form>
-
-      <form v-else class="auth-form" @submit.prevent="resetPassword">
-        <label>
-          {{ t('auth.field.email') }}
-          <input v-model="email" type="email" autocomplete="email" maxlength="254" required />
-        </label>
-        <label>
-          {{ t('auth.login.resetCodeLabel') }}
-          <input
-            v-model="resetCode"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            placeholder="000000"
-            maxlength="6"
-            pattern="[0-9]{6}"
-            required
-          />
-        </label>
-        <label>
-          {{ t('auth.login.newPassword') }}
-          <span class="auth-password-field">
-            <input
-              v-model="newPassword"
-              :type="showPassword ? 'text' : 'password'"
-              :placeholder="t('auth.login.newPasswordPlaceholder')"
-              autocomplete="new-password"
-              minlength="12"
-              required
-            />
-            <button
-              class="auth-password-toggle"
-              type="button"
-              :aria-pressed="showPassword"
-              @click="showPassword = !showPassword"
-            >
-              {{ showPassword ? t('auth.password.hide') : t('auth.password.show') }}
-            </button>
-          </span>
-        </label>
-        <p class="auth-hint">{{ t('auth.password.hint') }}</p>
-        <button class="button button-primary auth-submit" type="submit" :disabled="loading">
-          {{ loading ? t('auth.login.resetLoading') : t('auth.login.resetSubmit') }}
-          <IconSymbol v-if="!loading" name="arrow-right" />
-        </button>
-      </form>
-
-      <p v-if="confirmationRequired && mode === 'login'" class="auth-switch">
-        <NuxtLink
-          class="auth-link"
-          :to="{ path: '/register', query: { confirm: '1', email: email.trim().toLowerCase() } }"
-        >
-          {{ t('auth.login.confirmEmail') }}
-        </NuxtLink>
-      </p>
-
-      <p v-if="mode === 'login'" class="auth-switch">
-        {{ t('auth.login.noAccount') }}
-        <NuxtLink class="auth-link" to="/register">{{ t('auth.login.createAccount') }}</NuxtLink>
-      </p>
-      <p v-else-if="mode === 'reset'" class="auth-switch">
-        <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''">
-          {{ t('auth.login.anotherCode') }}
-        </button>
-      </p>
+        <p v-if="mode === 'login'" class="auth-switch">
+          {{ t('auth.login.noAccount') }}
+          <NuxtLink class="auth-link" to="/register">{{ t('auth.login.createAccount') }}</NuxtLink>
+        </p>
+        <p v-else-if="mode === 'reset'" class="auth-switch">
+          <button class="auth-link-button" type="button" :disabled="loading" @click="mode = 'forgot'; error = ''; notice = ''">
+            {{ t('auth.login.anotherCode') }}
+          </button>
+        </p>
+      </section>
     </section>
 
     <p class="auth-footer">{{ t('auth.footer') }}</p>

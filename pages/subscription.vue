@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
-import { clearStoredSession, isUnauthorizedError } from '~/utils/session'
+import { clearStoredSession, getStoredSessionValue, isUnauthorizedError } from '~/utils/session'
 
 const { t, locale } = useT()
 useHead({ title: () => t('billing.title.subscription') })
@@ -50,7 +50,7 @@ const canChoosePaidPlan = computed(() => {
 })
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return { Authorization: `Bearer ${getStoredSessionValue('cloud-seller-id-token')}` }
 }
 
 function formatSize(bytes: number) {
@@ -184,7 +184,7 @@ onMounted(async () => {
     notice.value = t('billing.sub.checkoutCancelled')
   }
 
-  if (!localStorage.getItem('cloud-seller-id-token')) {
+  if (!getStoredSessionValue('cloud-seller-id-token')) {
     await navigateTo('/login')
     return
   }
@@ -321,6 +321,12 @@ onBeforeUnmount(() => {
         <h1>{{ t('billing.sub.heading') }}</h1>
         <p>{{ t('billing.sub.lead') }}</p>
       </header>
+
+      <nav class="subscription-topbar" aria-label="Opções da conta">
+        <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Arquivos</NuxtLink>
+        <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> Backups</NuxtLink>
+        <NuxtLink to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
+      </nav>
 
       <div v-if="showPricingControls" class="pricing-controls">
         <div class="currency-switch" role="group" :aria-label="t('billing.interval.group')">
