@@ -7,4 +7,7 @@ dist
 .env.*
 !.env.example
 /desktop/release
+/desktop/dist-*
+/desktop/*.zip
+/desktop/*.exe
 /desktop/app-config.json
