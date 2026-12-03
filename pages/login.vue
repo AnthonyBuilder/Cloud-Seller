@@ -72,10 +72,26 @@ async function login() {
 
   loading.value = true
   try {
-    const response = await $fetch<{ idToken?: string; accessToken?: string; mfaRequired?: boolean; session?: string }>('/api/auth/login', {
-      method: 'POST',
-      body: { email: normalizedEmail, password: password.value },
-    })
+    let response: { idToken?: string; accessToken?: string; mfaRequired?: boolean; session?: string } | undefined
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await $fetch<{ idToken?: string; accessToken?: string; mfaRequired?: boolean; session?: string }>('/api/auth/login', {
+          method: 'POST',
+          body: { email: normalizedEmail, password: password.value },
+        })
+        break
+      } catch (caught) {
+        const statusCode = typeof caught === 'object' && caught && 'statusCode' in caught
+          ? Number((caught as { statusCode?: unknown }).statusCode)
+          : 0
+        if (attempt === 0 && (statusCode === 503 || statusCode === 502 || statusCode === 504)) {
+          await new Promise(resolve => window.setTimeout(resolve, 700))
+          continue
+        }
+        throw caught
+      }
+    }
+    if (!response) throw new Error('missing login response')
     if (response.mfaRequired && response.session) {
       mfaSession.value = response.session
       mfaCode.value = ''
