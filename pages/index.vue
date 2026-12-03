@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getStoredSessionValue, isJwtExpired } from '~/utils/session'
+
 const { t, locale } = useT()
 
 useHead(() => ({
@@ -34,13 +36,169 @@ const paymentNote = computed(() => t(
   { cycle: cycleLabel.value },
 ))
 const addonMailto = computed(() => `mailto:cloudseller@icloud.com?subject=${encodeURIComponent(t('marketing.home.addon.mailSubject'))}`)
+
+type ClientSubscription = {
+  name: string
+  storage: string
+  quotaBytes: number
+  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+}
+
+type ClientSummary = {
+  subscription: ClientSubscription | null
+  usedBytes: number
+}
+
+type BackupDevice = {
+  active: boolean
+  filesBackedUp: number
+  lastBackupAt?: string
+}
+
+const loggedIn = ref(false)
+const clientName = ref('Cliente')
+const clientEmail = ref('')
+const clientLoading = ref(false)
+const clientSummary = ref<ClientSummary | null>(null)
+const backupDevices = ref<BackupDevice[]>([])
+const activeBackupCount = computed(() => backupDevices.value.filter(device => device.active).length)
+const protectedFileCount = computed(() => backupDevices.value.reduce((total, device) => total + device.filesBackedUp, 0))
+const storagePercent = computed(() => {
+  const quota = clientSummary.value?.subscription?.quotaBytes || 0
+  return quota ? Math.min(100, (clientSummary.value?.usedBytes || 0) / quota * 100) : 0
+})
+
+function formatSize(bytes: number) {
+  if (!bytes) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  return `${(bytes / 1024 ** unit).toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`
+}
+
+function planStatusLabel(status?: ClientSubscription['status']) {
+  if (status === 'active') return 'Assinatura ativa'
+  if (status === 'trial') return 'Período de teste'
+  if (status === 'expired') return 'Plano expirado'
+  if (status === 'past_due') return 'Pagamento pendente'
+  if (status === 'canceled') return 'Assinatura cancelada'
+  return 'Plano não ativo'
+}
+
+onMounted(async () => {
+  const idToken = getStoredSessionValue('cloud-seller-id-token')
+  const stored = getStoredSessionValue('cloud-seller-session')
+  loggedIn.value = Boolean(idToken && stored && !isJwtExpired(idToken))
+  if (!loggedIn.value) return
+
+  try {
+    const session = JSON.parse(stored || '{}') as { name?: string; email?: string }
+    clientName.value = session.name?.trim() || 'Cliente'
+    clientEmail.value = session.email?.trim() || ''
+  } catch {
+    clientName.value = 'Cliente'
+  }
+
+  clientLoading.value = true
+  const headers = { Authorization: `Bearer ${idToken}` }
+  const [summary, backups] = await Promise.allSettled([
+    $fetch<ClientSummary>('/api/subscription', { headers }),
+    $fetch<{ devices: BackupDevice[] }>('/api/desktop/status', { headers }),
+  ])
+  if (summary.status === 'fulfilled') clientSummary.value = summary.value
+  if (backups.status === 'fulfilled') backupDevices.value = backups.value.devices
+  clientLoading.value = false
+})
 </script>
 
 <template>
   <main class="home-page">
     <SiteHeader />
 
-    <section class="hero page-wrap">
+    <section v-if="loggedIn" class="client-home page-wrap" aria-label="Painel inicial do cliente">
+      <div class="client-home-heading">
+        <div>
+          <span class="eyebrow">PAINEL DO CLIENTE</span>
+          <h1>Olá, {{ clientName }}</h1>
+          <p>{{ clientEmail || 'Gerencie seus arquivos, plano e proteções em um só lugar.' }}</p>
+        </div>
+        <NuxtLink class="button button-primary" to="/dashboard">
+          Abrir meus arquivos <IconSymbol name="arrow-right" />
+        </NuxtLink>
+      </div>
+
+      <section class="client-home-overview" aria-label="Resumo da conta">
+        <article>
+          <span class="client-home-icon"><IconSymbol name="credit-card" /></span>
+          <div>
+            <small>Plano atual</small>
+            <strong>{{ clientLoading ? 'Carregando...' : clientSummary?.subscription?.name || 'Sem plano ativo' }}</strong>
+            <span>{{ planStatusLabel(clientSummary?.subscription?.status) }}</span>
+          </div>
+          <NuxtLink to="/subscription" aria-label="Gerenciar assinatura"><IconSymbol name="arrow-right" /></NuxtLink>
+        </article>
+        <article>
+          <span class="client-home-icon"><IconSymbol name="cloud-upload" /></span>
+          <div>
+            <small>Armazenamento</small>
+            <strong>{{ formatSize(clientSummary?.usedBytes || 0) }} / {{ clientSummary?.subscription?.storage || '—' }}</strong>
+            <span>{{ storagePercent.toFixed(0) }}% utilizado</span>
+          </div>
+          <NuxtLink to="/subscription" aria-label="Ver armazenamento"><IconSymbol name="arrow-right" /></NuxtLink>
+        </article>
+        <article>
+          <span class="client-home-icon"><IconSymbol name="cloud-check" /></span>
+          <div>
+            <small>Backup</small>
+            <strong>{{ activeBackupCount }} ativo{{ activeBackupCount === 1 ? '' : 's' }}</strong>
+            <span>{{ protectedFileCount }} arquivo{{ protectedFileCount === 1 ? '' : 's' }} protegido{{ protectedFileCount === 1 ? '' : 's' }}</span>
+          </div>
+          <NuxtLink to="/backups" aria-label="Gerenciar backups"><IconSymbol name="arrow-right" /></NuxtLink>
+        </article>
+      </section>
+
+      <div class="client-home-storage">
+        <div>
+          <span>Uso do armazenamento</span>
+          <strong>{{ storagePercent.toFixed(0) }}%</strong>
+        </div>
+        <div class="client-home-storage-bar"><span :style="{ width: `${storagePercent}%` }" /></div>
+      </div>
+
+      <nav class="client-home-options" aria-label="Opções da conta">
+        <NuxtLink to="/dashboard">
+          <span><IconSymbol name="grid" /></span>
+          <div><strong>Meus arquivos</strong><small>Enviar, organizar e baixar</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/subscription">
+          <span><IconSymbol name="credit-card" /></span>
+          <div><strong>Plano e pagamento</strong><small>Capacidade, ciclo e cobrança</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/backups">
+          <span><IconSymbol name="cloud-upload" /></span>
+          <div><strong>Backup automático</strong><small>Computadores e pastas protegidas</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/conta">
+          <span><IconSymbol name="shield" /></span>
+          <div><strong>Conta e segurança</strong><small>MFA, dados e configurações</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/favoritos">
+          <span><IconSymbol name="star" /></span>
+          <div><strong>Favoritos</strong><small>Acessos rápidos aos arquivos</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+        <NuxtLink to="/trash">
+          <span><IconSymbol name="trash" /></span>
+          <div><strong>Lixeira</strong><small>Restaurar ou excluir itens</small></div>
+          <IconSymbol name="arrow-right" />
+        </NuxtLink>
+      </nav>
+    </section>
+
+    <section v-else class="hero page-wrap">
       <div class="hero-copy">
         <div class="eyebrow"><span class="status-dot" /> {{ t('marketing.home.hero.eyebrow') }}</div>
         <h1>{{ t('marketing.home.hero.title1') }}<br /><span>{{ t('marketing.home.hero.title2') }}</span></h1>
@@ -94,6 +252,7 @@ const addonMailto = computed(() => `mailto:cloudseller@icloud.com?subject=${enco
       </div>
     </section>
 
+    <template v-if="!loggedIn">
     <section id="beneficios" class="benefits page-wrap">
       <div class="section-heading">
         <span class="eyebrow">{{ t('marketing.home.benefits.eyebrow') }}</span>
@@ -237,6 +396,7 @@ const addonMailto = computed(() => `mailto:cloudseller@icloud.com?subject=${enco
       </div>
       <a class="button button-light" href="#planos">{{ t('marketing.home.closing.cta') }} <IconSymbol name="arrow-right" /></a>
     </section>
+    </template>
 
     <SiteFooter />
   </main>
