@@ -2,9 +2,9 @@ import type { Messages } from '../types'
 
 // Textos da área "billing" — idioma pt-BR. Chaves com prefixo "billing." (ver locales/README.md).
 const messages: Messages = {
-  'billing.title.subscription': 'Escolha seu armazenamento - Cloud Seller',
-  'billing.title.payment': 'Pagamento seguro - Cloud Seller',
-  'billing.brand.aria': 'Cloud Seller, início',
+  'billing.title.subscription': 'Escolha seu armazenamento - Nuvora',
+  'billing.title.payment': 'Pagamento seguro - Nuvora',
+  'billing.brand.aria': 'Nuvora, início',
   'billing.plan.essencial': 'Essencial',
   'billing.plan.pro': 'Pro',
   'billing.plan.familia': 'Família',
@@ -130,7 +130,7 @@ const messages: Messages = {
   'billing.pay.processorMp': 'O Mercado Pago processa as cobranças recorrentes em reais.',
   'billing.pay.processorPix': 'O PIX ativa o plano pelo período escolhido. Uma nova cobrança deve ser feita ao vencer.',
   'billing.pay.processorStripe': 'O Stripe processa as cobranças recorrentes na moeda escolhida.',
-  'billing.pay.cardNotStored': 'Os dados do seu cartão não são armazenados pelo Cloud Seller.',
+  'billing.pay.cardNotStored': 'Os dados do seu cartão não são armazenados pelo Nuvora.',
   'billing.pay.updateStripe': 'Atualizar pagamento no Stripe',
   'billing.pay.manage': 'Gerenciar assinatura',
   'billing.pay.connecting': 'Conectando...',

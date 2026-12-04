@@ -23,7 +23,7 @@ process.on('uncaughtException', error => {
     fs.appendFileSync(logPath, `${new Date().toISOString()} ${error.stack || error.message}\n`)
   } catch {}
   try {
-    dialog.showErrorBox('Cloud Seller Backup - erro', error.stack || error.message)
+    dialog.showErrorBox('Nuvora Backup - erro', error.stack || error.message)
   } catch {}
 })
 
@@ -104,7 +104,7 @@ function validateServerUrl(value) {
   try {
     url = new URL(value)
   } catch {
-    throw new Error('Informe um endereço válido para o servidor Cloud Seller.')
+    throw new Error('Informe um endereço válido para o servidor Nuvora.')
   }
   if (!['https:', 'http:'].includes(url.protocol)) {
     throw new Error('O servidor precisa usar HTTPS (ou HTTP apenas em localhost).')
@@ -185,7 +185,7 @@ function waitForCallback(expectedState, redirectUri, timeoutMs = 5 * 60 * 1000) 
       }
 
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      response.end('<!doctype html><meta charset="utf-8"><title>Cloud Seller</title><p>Login concluído. Você pode fechar esta janela e voltar ao Cloud Seller Backup.</p>')
+      response.end('<!doctype html><meta charset="utf-8"><title>Nuvora</title><p>Login concluído. Você pode fechar esta janela e voltar ao Nuvora Backup.</p>')
       server.close()
       resolve(code)
     })
@@ -199,7 +199,7 @@ function waitForCallback(expectedState, redirectUri, timeoutMs = 5 * 60 * 1000) 
       clearTimeout(timeout)
       rejectReady(error)
       reject(error.code === 'EADDRINUSE'
-        ? new Error(`A porta ${CALLBACK_PORT} já está em uso. Feche o outro processo Cloud Seller Backup e tente novamente.`)
+        ? new Error(`A porta ${CALLBACK_PORT} já está em uso. Feche o outro processo Nuvora Backup e tente novamente.`)
         : error)
     })
     server.once('listening', resolveReady)
@@ -652,7 +652,7 @@ async function restoreFiles(keys) {
 
   const restoreRoot = path.resolve(destination.filePaths[0])
   const targets = [...new Set(keys)].map(key => {
-      if (!key.includes(`/${BACKUP_ROOT}/`)) throw new Error('O arquivo selecionado não pertence a um backup Cloud Seller.')
+      if (!key.includes(`/${BACKUP_ROOT}/`)) throw new Error('O arquivo selecionado não pertence a um backup Nuvora.')
       const suffix = key.split(`/${BACKUP_ROOT}/`)[1]
       const parts = suffix.split('/')
       if (!parts.length || parts.some(part => !part || part === '..' || part === '.' || path.isAbsolute(part) || /[<>:"|?*\\]/.test(part))) {
@@ -724,7 +724,7 @@ function createWindow() {
     minWidth: 780,
     minHeight: 640,
     backgroundColor: '#f3f6fa',
-    title: 'Cloud Seller Backup',
+    title: 'Nuvora Backup',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -747,9 +747,9 @@ function createWindow() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'))
   tray = new Tray(icon)
-  tray.setToolTip('Cloud Seller Backup')
+  tray.setToolTip('Nuvora Backup')
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir Cloud Seller Backup', click: () => mainWindow?.show() },
+    { label: 'Abrir Nuvora Backup', click: () => mainWindow?.show() },
     { label: 'Fazer backup agora', click: () => queueTask(runFullBackup) },
     { label: 'Sair da conta', click: () => { void clearSession('Você saiu da conta. Conecte novamente para continuar.') } },
     { type: 'separator' },

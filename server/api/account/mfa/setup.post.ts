@@ -10,8 +10,8 @@ export default defineEventHandler(async (event) => {
     if (!result.SecretCode) {
       throw createError({ statusCode: 503, statusMessage: 'Não foi possível gerar o código de configuração.' })
     }
-    const label = encodeURIComponent(`Cloud Seller:${user.email || user.sub}`)
-    const otpauthUri = `otpauth://totp/${label}?secret=${result.SecretCode}&issuer=${encodeURIComponent('Cloud Seller')}`
+    const label = encodeURIComponent(`Nuvora:${user.email || user.sub}`)
+    const otpauthUri = `otpauth://totp/${label}?secret=${result.SecretCode}&issuer=${encodeURIComponent('Nuvora')}`
     return { secret: result.SecretCode, otpauthUri }
   } catch (error) {
     return throwCognitoServiceError(error, 'mfa-setup')

@@ -135,7 +135,7 @@ function emptyTrash() {
     <ThemeToggle class="theme-toggle-floating" />
     <NuxtLink class="brand" to="/dashboard" :aria-label="t('dash.trash.brandAria')">
       <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
-      <span>cloud seller<span class="brand-dot">.</span></span>
+      <span>nuvora<span class="brand-dot">.</span></span>
     </NuxtLink>
 
     <header class="trash-header">

@@ -21,7 +21,7 @@ const error = ref('')
 const viewMode = ref<'list' | 'grid'>('list')
 const selectedIds = ref<string[]>([])
 
-useHead({ title: 'Favoritos - Cloud Seller' })
+useHead({ title: 'Favoritos - Nuvora' })
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
@@ -156,7 +156,7 @@ onMounted(async () => {
     <aside class="dashboard-sidebar">
       <NuxtLink class="brand" to="/dashboard" aria-label="Voltar ao dashboard">
         <span class="brand-mark"><IconSymbol name="cloud-upload" /></span>
-        <span>cloud seller<span class="brand-dot">.</span></span>
+        <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
       <nav class="dashboard-nav" aria-label="Navegação principal">
         <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>

@@ -16,7 +16,7 @@ const code = ref('')
 const disablePassword = ref(false)
 const password = ref('')
 const email = ref('')
-const accountName = ref('Cliente Cloud Seller')
+const accountName = ref('Cliente Nuvora')
 const accountInitials = computed(() => accountName.value
   .split(/\s+/)
   .filter(Boolean)
@@ -93,7 +93,7 @@ onMounted(async () => {
   try {
     const session = JSON.parse(localStorage.getItem('cloud-seller-session') || '{}') as { name?: string; email?: string }
     email.value = session.email || ''
-    accountName.value = session.name?.trim() || email.value.split('@')[0] || 'Cliente Cloud Seller'
+    accountName.value = session.name?.trim() || email.value.split('@')[0] || 'Cliente Nuvora'
   } catch {
     email.value = ''
   }
@@ -195,7 +195,7 @@ function logout() {
     <ThemeToggle class="theme-toggle-floating" />
     <NuxtLink class="brand auth-brand" to="/dashboard" :aria-label="t('auth.account.homeAria')">
       <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
-      <span>cloud seller<span class="brand-dot">.</span></span>
+      <span>nuvora<span class="brand-dot">.</span></span>
     </NuxtLink>
 
     <section class="auth-card account-card" aria-labelledby="account-title">

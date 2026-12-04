@@ -477,7 +477,18 @@ onMounted(async () => {
   }
 })
 
+function onMobileUpload() { if (!uploadBlocked.value && !isUploading.value) fileInput.value?.click() }
+function onMobileNewFolder() { void createFolder() }
+
+onMounted(() => {
+  window.addEventListener('nuvora:upload', onMobileUpload)
+  window.addEventListener('nuvora:new-folder', onMobileNewFolder)
+  if (useRoute().query.upload) setTimeout(onMobileUpload, 600)
+})
+
 onUnmounted(() => {
+  window.removeEventListener('nuvora:upload', onMobileUpload)
+  window.removeEventListener('nuvora:new-folder', onMobileNewFolder)
   if (desktopBackupSyncTimer !== undefined) {
     window.clearInterval(desktopBackupSyncTimer)
   }
@@ -1109,7 +1120,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
     <aside class="dashboard-sidebar">
       <a class="brand" href="/" :aria-label="t('dash.brand.aria')">
         <span class="brand-mark"><IconSymbol name="cloud-upload" /></span>
-        <span>cloud seller<span class="brand-dot">.</span></span>
+        <span>nuvora<span class="brand-dot">.</span></span>
       </a>
 
       <nav class="dashboard-nav" :aria-label="t('dash.nav.aria')">

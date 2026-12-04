@@ -1,5 +1,5 @@
 appId: com.cloudseller.backup
-productName: Cloud Seller Backup
+productName: Nuvora Backup
 directories:
   output: release
 files:

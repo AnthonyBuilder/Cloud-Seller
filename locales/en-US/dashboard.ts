@@ -2,8 +2,8 @@ import type { Messages } from '../types'
 
 // Textos da área "dashboard" — idioma en-US. Chaves com prefixo "dash." (ver locales/README.md).
 const messages: Messages = {
-  'dash.title': 'My files - Cloud Seller',
-  'dash.brand.aria': 'Cloud Seller, home',
+  'dash.title': 'My files - Nuvora',
+  'dash.brand.aria': 'Nuvora, home',
   'dash.nav.aria': 'User area',
   'dash.nav.files': 'My files',
   'dash.nav.recent': 'Recent',
@@ -194,8 +194,8 @@ const messages: Messages = {
   'dash.server.folderMissing': 'The folder does not exist or is empty',
   'dash.server.partialCopy': 'The folder was copied, but some original files were not removed; refresh the list before continuing',
   'dash.server.noneSelected': 'No items selected',
-  'dash.trash.title': 'Trash - Cloud Seller',
-  'dash.trash.brandAria': 'Cloud Seller, my files',
+  'dash.trash.title': 'Trash - Nuvora',
+  'dash.trash.brandAria': 'Nuvora, my files',
   'dash.trash.eyebrow': 'TRASH',
   'dash.trash.heading': 'Deleted files',
   'dash.trash.intro.one': 'Items stay here for {count} day and are then permanently deleted. While in the trash, they use your plan storage ({size}).',

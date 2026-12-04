@@ -10,6 +10,17 @@ const sessionEmail = ref('')
 const route = useRoute()
 const { t } = useT()
 
+watch(menuOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    menuOpen.value = false
+    accountMenuOpen.value = false
+  }
+}
+
 watch(() => route.fullPath, () => {
   menuOpen.value = false
   accountMenuOpen.value = false
@@ -40,18 +51,22 @@ onMounted(() => {
   }
   updateScrollState()
   window.addEventListener('scroll', updateScrollState, { passive: true })
+  window.addEventListener('keydown', onKey)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateScrollState)
+  window.removeEventListener('keydown', onKey)
+  document.body.style.overflow = ''
 })
 </script>
 
 <template>
+  <div v-if="menuOpen" class="site-nav-backdrop" @click="menuOpen = false" />
   <header class="site-header page-wrap" :class="{ 'site-header-scrolled': isScrolled }">
     <NuxtLink class="brand" to="/" :aria-label="t('marketing.header.homeLabel')">
       <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
-      <span>cloud seller<span class="brand-dot">.</span></span>
+      <span>nuvora<span class="brand-dot">.</span></span>
     </NuxtLink>
 
     <nav id="site-navigation" class="desktop-nav" :class="{ 'site-nav-open': menuOpen }" :aria-label="t('marketing.header.navLabel')">
@@ -60,6 +75,11 @@ onBeforeUnmount(() => {
       <NuxtLink to="/sobre">{{ t('marketing.header.about') }}</NuxtLink>
       <NuxtLink to="/contato">{{ t('marketing.header.contact') }}</NuxtLink>
       <NuxtLink to="/#planos">{{ t('marketing.header.plans') }}</NuxtLink>
+      <div class="nav-mobile-tools">
+        <LocaleSwitcher />
+        <ThemeToggle />
+      </div>
+      <NuxtLink v-if="!loggedIn" class="button nav-mobile-cta" to="/register">Criar conta</NuxtLink>
       <template v-if="loggedIn">
         <span class="nav-app-label">Minha conta</span>
         <NuxtLink class="nav-app-link" to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
@@ -97,7 +117,7 @@ onBeforeUnmount(() => {
       <div v-if="accountMenuOpen" class="site-account-popover">
         <div>
           <strong>{{ sessionName }}</strong>
-          <span>{{ sessionEmail || 'Conta Cloud Seller' }}</span>
+          <span>{{ sessionEmail || 'Conta Nuvora' }}</span>
         </div>
         <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
         <NuxtLink to="/favoritos"><IconSymbol name="star" /> Favoritos</NuxtLink>

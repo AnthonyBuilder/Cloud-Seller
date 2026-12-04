@@ -1,4 +1,4 @@
-# Cloud Seller — o que configurar fora do código
+# Nuvora — o que configurar fora do código
 
 Tudo que o código novo precisa e que só você pode fazer (consoles da AWS, Mercado Pago, GitHub e Vercel).
 Marque cada item. Sem eles, o recurso correspondente não funciona.

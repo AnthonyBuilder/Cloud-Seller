@@ -2,8 +2,8 @@ import type { Messages } from '../types'
 
 // Textos da área "dashboard" — idioma pt-BR. Chaves com prefixo "dash." (ver locales/README.md).
 const messages: Messages = {
-  'dash.title': 'Meus arquivos - Cloud Seller',
-  'dash.brand.aria': 'Cloud Seller, início',
+  'dash.title': 'Meus arquivos - Nuvora',
+  'dash.brand.aria': 'Nuvora, início',
   'dash.nav.aria': 'Área do usuário',
   'dash.nav.files': 'Meus arquivos',
   'dash.nav.recent': 'Recentes',
@@ -194,8 +194,8 @@ const messages: Messages = {
   'dash.server.folderMissing': 'A pasta não existe ou está vazia',
   'dash.server.partialCopy': 'A pasta foi copiada, mas alguns arquivos originais não foram removidos; atualize a lista antes de continuar',
   'dash.server.noneSelected': 'Nenhum item selecionado',
-  'dash.trash.title': 'Lixeira - Cloud Seller',
-  'dash.trash.brandAria': 'Cloud Seller, meus arquivos',
+  'dash.trash.title': 'Lixeira - Nuvora',
+  'dash.trash.brandAria': 'Nuvora, meus arquivos',
   'dash.trash.eyebrow': 'LIXEIRA',
   'dash.trash.heading': 'Arquivos excluídos',
   'dash.trash.intro.one': 'Os itens ficam aqui por {count} dias e depois são apagados definitivamente. Enquanto estiverem na lixeira, ocupam espaço do seu plano ({size}).',
