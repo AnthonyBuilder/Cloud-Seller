@@ -105,6 +105,7 @@ const latestDesktopBackup = computed(() => {
   return dates[0] ? formatDesktopDate(dates[0]) : 'Ainda não realizado'
 })
 const previewFileItem = ref<CloudFile | null>(null)
+const actionFile = ref<CloudFile | null>(null)
 const previewUrl = ref('')
 const previewContentType = ref('')
 const previewLoading = ref(false)
@@ -841,6 +842,16 @@ async function deleteSelectedFiles() {
   }
 }
 
+function handleFileTap(file: CloudFile) {
+  if (window.matchMedia('(max-width: 600px)').matches) actionFile.value = file
+}
+
+function runFileAction(action: (file: CloudFile) => unknown) {
+  const file = actionFile.value
+  actionFile.value = null
+  if (file) void action(file)
+}
+
 async function previewFile(file: CloudFile) {
   closePreview()
   previewFileItem.value = file
@@ -1502,7 +1513,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 </span>
                 <IconSymbol v-else :name="fileIconName(file)" />
               </span>
-              <span class="file-name-copy">
+              <span class="file-name-copy" @click="handleFileTap(file)">
                 <strong>{{ file.name }}</strong>
                 <small v-if="isFavorite(file)" class="favorite-label"><IconSymbol name="star" /> {{ t('dash.file.favoriteLabel') }}</small>
               </span>
@@ -1617,6 +1628,39 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           </button>
         </div>
       </form>
+    </div>
+
+    <div v-if="actionFile" class="file-sheet-backdrop" role="presentation" @click.self="actionFile = null">
+      <section class="file-sheet" role="dialog" aria-modal="true" :aria-label="actionFile.name">
+        <header class="file-sheet-header">
+          <span class="file-type" :class="`type-${fileCategory(actionFile)}`">
+            <IconSymbol :name="fileIconName(actionFile)" />
+          </span>
+          <span class="file-sheet-title">
+            <strong>{{ actionFile.name }}</strong>
+            <small>{{ formatSize(actionFile.size) }} · {{ formatDate(actionFile.modified) }}</small>
+          </span>
+        </header>
+        <button v-if="supportsPreview(actionFile)" type="button" @click="runFileAction(previewFile)">
+          <IconSymbol name="eye" /> {{ t('dash.file.viewTitle') }}
+        </button>
+        <button type="button" @click="runFileAction(downloadFile)">
+          <IconSymbol name="download" /> {{ t('dash.file.download') }}
+        </button>
+        <button type="button" @click="runFileAction(toggleFavorite)">
+          <IconSymbol name="star" /> {{ isFavorite(actionFile) ? t('dash.file.unfavoriteTitle') : t('dash.file.favoriteTitle') }}
+        </button>
+        <button type="button" :disabled="readOnlyStorage" @click="runFileAction(f => startManagement(f, 'file', 'rename'))">
+          <IconSymbol name="edit" /> {{ t('dash.file.rename') }}
+        </button>
+        <button type="button" :disabled="readOnlyStorage" @click="runFileAction(f => startManagement(f, 'file', 'move'))">
+          <IconSymbol name="move" /> {{ t('dash.file.move') }}
+        </button>
+        <button type="button" class="danger" :disabled="readOnlyStorage" @click="runFileAction(deleteFile)">
+          <IconSymbol name="trash" /> {{ t('dash.file.delete') }}
+        </button>
+        <button type="button" class="file-sheet-cancel" @click="actionFile = null">{{ t('dash.modal.cancel') }}</button>
+      </section>
     </div>
 
     <div v-if="previewFileItem" class="preview-modal-backdrop" role="presentation" @click.self="closePreview">
