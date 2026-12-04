@@ -8585,10 +8585,6 @@ h1, h2, h3, h4, p, li {
 }
 
 @media (max-width: 760px) {
-  .header-action-label {
-    display: inline;
-  }
-
   .site-header .header-action {
     min-height: 40px;
   }
@@ -10583,5 +10579,52 @@ h1, h2, h3, h4, p, li {
   html,
   body {
     overflow-x: hidden;
+  }
+}
+
+/* ---- Correções da barra superior ---- */
+.site-header .brand,
+.site-header .header-action,
+.desktop-nav a {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.desktop-nav {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: clamp(8px, 2vw, 28px);
+}
+
+@media (max-width: 960px) {
+  .desktop-nav {
+    gap: 14px;
+    margin-left: 4px;
+    font-size: 13px;
+  }
+
+  .site-header .header-action {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .site-header .header-action-label {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .desktop-nav {
+    margin-left: 0;
+  }
+
+  .site-header .header-locale-switcher {
+    margin-left: auto;
+  }
+
+  .site-header .header-action {
+    margin-left: 0;
   }
 }
