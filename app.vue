@@ -6,4 +6,5 @@ useHead({ htmlAttrs: { lang: locale } })
 
 <template>
   <NuxtPage />
+  <AppBottomNav />
 </template>

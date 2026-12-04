@@ -10530,3 +10530,58 @@ h1, h2, h3, h4, p, li {
     margin-left: auto;
   }
 }
+
+/* ---- Barra de navegação inferior (mobile, área logada) ---- */
+.app-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .app-bottom-nav {
+    position: fixed;
+    z-index: 90;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ui-border, #e2eaf3);
+    background: var(--ui-surface, #fff);
+    box-shadow: 0 -8px 24px rgba(23, 48, 75, .08);
+  }
+
+  .app-bottom-nav a {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 6px 2px;
+    border-radius: 10px;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    opacity: .7;
+  }
+
+  .app-bottom-nav a.active {
+    background: rgba(23, 105, 189, .1);
+    color: #1769bd;
+    opacity: 1;
+  }
+
+  .app-bottom-nav .icon-symbol {
+    width: 20px;
+    height: 20px;
+  }
+
+  body:has(.app-bottom-nav) {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+}
