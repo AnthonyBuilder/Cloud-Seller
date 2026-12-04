@@ -98,7 +98,7 @@ export default defineEventHandler(async (event) => {
           },
           items: [{
             id: plan.id,
-            title: `Cloud Seller ${plan.name}`,
+            title: `Nuvora ${plan.name}`,
             description: `${plan.storage}${interval === 'year' ? ' (anual)' : ' (mensal)'}`,
             quantity: 1,
             currency_id: 'BRL',
@@ -141,7 +141,7 @@ export default defineEventHandler(async (event) => {
       mercadoPagoPaymentMethod: 'preapproval',
     })
     const preapproval = await createMercadoPagoPreapproval({
-      reason: `Cloud Seller ${plan.name} - ${plan.storage}${interval === 'year' ? ' (anual)' : ''}`,
+      reason: `Nuvora ${plan.name} - ${plan.storage}${interval === 'year' ? ' (anual)' : ''}`,
       external_reference: user.sub,
       payer_email: payerEmail,
       back_url: `${appUrl}/payment?provider=mercadopago&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
@@ -212,7 +212,7 @@ export default defineEventHandler(async (event) => {
         unit_amount: priceCents,
         recurring: { interval },
         product_data: {
-          name: `Cloud Seller ${plan.name}${interval === 'year' ? (uiLocale === 'pt-BR' ? ' (anual)' : ' (annual)') : ''}`,
+          name: `Nuvora ${plan.name}${interval === 'year' ? (uiLocale === 'pt-BR' ? ' (anual)' : ' (annual)') : ''}`,
           description: `${plan.storage} of private cloud storage`,
         },
       },

@@ -8,7 +8,7 @@ const { t } = useT()
     <div class="footer-main">
       <NuxtLink class="brand footer-brand" to="/" :aria-label="t('marketing.footer.homeLabel')">
         <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
-        <span>cloud seller<span class="brand-dot">.</span></span>
+        <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
       <p>{{ t('marketing.footer.tagline') }}</p>
     </div>

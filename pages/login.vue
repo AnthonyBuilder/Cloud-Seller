@@ -215,7 +215,7 @@ async function resetPassword() {
       <span class="brand-mark" aria-hidden="true">
         <IconSymbol name="cloud-upload" />
       </span>
-      <span>cloud seller<span class="brand-dot">.</span></span>
+      <span>nuvora<span class="brand-dot">.</span></span>
     </a>
 
     <section class="auth-layout">

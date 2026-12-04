@@ -108,7 +108,7 @@ async function resendCode() {
       <span class="brand-mark" aria-hidden="true">
         <IconSymbol name="cloud-upload" />
       </span>
-      <span>cloud seller<span class="brand-dot">.</span></span>
+      <span>nuvora<span class="brand-dot">.</span></span>
     </NuxtLink>
 
     <section class="auth-card" aria-labelledby="register-title">

@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
     <section class="subscription-content">
       <NuxtLink class="brand auth-brand" to="/" :aria-label="t('billing.brand.aria')">
         <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
-        <span>cloud seller<span class="brand-dot">.</span></span>
+        <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
 
       <header class="subscription-heading">

@@ -1,4 +1,4 @@
-# Cloud Seller
+# Nuvora
 
 Site inicial de uma plataforma de armazenamento online, criado com Vue 3,
 TypeScript e Nuxt. O Nuxt gera a aplicação para implantação na Vercel.
@@ -129,7 +129,7 @@ ordenação, prévias de imagens, favoritos salvos no navegador, arquivos modifi
 últimos 30 dias, seleção para download ou exclusão em lote e ações para mover e renomear
 arquivos e pastas.
 
-Na rota `/register`, o cliente cria a conta pelo Cloud Seller, confirma o e-mail com
+Na rota `/register`, o cliente cria a conta pelo Nuvora, confirma o e-mail com
 o código enviado pelo Cognito e, em seguida, entra pela rota `/login`, que autentica
 diretamente no Cognito sem redirecionar para a Hosted UI. O login também permite solicitar
 um código de redefinição de senha pelo e-mail. O App Client precisa permitir
@@ -161,7 +161,7 @@ são guardadas na tabela DynamoDB configurada por `DYNAMODB_TABLE`. Os endpoints
 validam o JWT do Cognito e retornam URLs pré-assinadas temporárias para upload e download;
 assim, usuários diferentes não podem acessar pastas uns dos outros.
 
-## Aplicativo Cloud Seller Backup
+## Aplicativo Nuvora Backup
 
 O cliente desktop em `desktop/` envia as pastas escolhidas para a nuvem, restaura arquivos e roda sozinho:
 
@@ -200,7 +200,7 @@ GitHub Actions ao enviar uma tag `desktop-v*` (passo a passo em `docs/OPERACAO.m
 6. Para gerar o DMG do macOS, execute `npm run dist --prefix desktop` em um Mac.
    A distribuição pública do macOS também exige assinatura e notarização da Apple.
 
-Na primeira execução, informe o endereço público do Cloud Seller, conecte a conta,
+Na primeira execução, informe o endereço público do Nuvora, conecte a conta,
 adicione as pastas e salve as preferências. O login deve permanecer ativo para os
 backups automáticos funcionarem.
 

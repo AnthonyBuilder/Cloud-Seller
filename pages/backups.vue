@@ -21,7 +21,7 @@ const error = ref('')
 const deactivatingDeviceId = ref('')
 let syncTimer: number | undefined
 
-useHead({ title: 'Backups - Cloud Seller' })
+useHead({ title: 'Backups - Nuvora' })
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
@@ -125,7 +125,7 @@ onUnmounted(() => {
     <aside class="dashboard-sidebar">
       <NuxtLink class="brand" to="/dashboard" aria-label="Voltar ao dashboard">
         <span class="brand-mark"><IconSymbol name="cloud-upload" /></span>
-        <span>cloud seller<span class="brand-dot">.</span></span>
+        <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
       <nav class="dashboard-nav" aria-label="Navegação principal">
         <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Arquivos</NuxtLink>
