@@ -42,7 +42,7 @@ onMounted(async () => {
         name: 'Cliente',
         email: '',
       }))
-      navigateTo('/subscription')
+      await navigateTo('/dashboard')
     } catch (caught) {
       error.value = t('auth.login.cognitoFailed')
     } finally {
@@ -53,7 +53,7 @@ onMounted(async () => {
 
   const idToken = localStorage.getItem('cloud-seller-id-token')
   if (localStorage.getItem('cloud-seller-session') && idToken && !isJwtExpired(idToken)) {
-    await navigateTo('/subscription')
+    await navigateTo('/dashboard')
   } else if (idToken) {
     clearStoredSession()
   }
@@ -102,7 +102,7 @@ async function login() {
     if (!response.idToken || !response.accessToken) throw new Error('missing tokens')
     finishLogin(normalizedEmail, response.idToken, response.accessToken)
     password.value = ''
-    await navigateTo('/subscription')
+    await navigateTo('/dashboard')
   } catch (caught) {
     const apiError = getAuthError(caught, t('auth.login.failed'), t)
     error.value = apiError.message
@@ -140,7 +140,7 @@ async function submitMfa() {
     finishLogin(normalizedEmail, response.idToken, response.accessToken)
     mfaSession.value = ''
     mfaCode.value = ''
-    await navigateTo('/subscription')
+    await navigateTo('/dashboard')
   } catch (caught) {
     const apiError = getAuthError(caught, t('auth.login.mfaFailed'), t)
     error.value = apiError.message
