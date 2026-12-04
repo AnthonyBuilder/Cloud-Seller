@@ -10628,3 +10628,95 @@ h1, h2, h3, h4, p, li {
     margin-left: 0;
   }
 }
+
+.file-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.file-sheet {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.file-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 12px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.file-sheet-title {
+  display: grid;
+  min-width: 0;
+}
+
+.file-sheet-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-sheet-title small {
+  opacity: 0.7;
+}
+
+.file-sheet button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.file-sheet button:active:not(:disabled) {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.file-sheet button:disabled {
+  opacity: 0.45;
+}
+
+.file-sheet .danger {
+  color: #dc2626;
+}
+
+.file-sheet .file-sheet-cancel {
+  justify-content: center;
+  margin-top: 4px;
+  background: rgba(128, 128, 128, 0.15);
+}
+
+@media (max-width: 600px) {
+  .file-row .file-actions {
+    display: none;
+  }
+
+  .file-row .file-name-copy {
+    cursor: pointer;
+  }
+}
+
+@media (min-width: 601px) {
+  .file-sheet-backdrop {
+    display: none;
+  }
+}
