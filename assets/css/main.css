@@ -10477,3 +10477,56 @@ h1, h2, h3, h4, p, li {
     width: auto;
   }
 }
+
+/* ---- Menu do cabeçalho: atalhos da conta e responsividade mobile ---- */
+.nav-app-label,
+.nav-app-link {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .desktop-nav {
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .desktop-nav .nav-app-label {
+    display: block;
+    margin-top: 6px;
+    padding: 10px 12px 4px;
+    border-top: 1px solid var(--bd-e2eaf3);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    opacity: .65;
+  }
+
+  .desktop-nav .nav-app-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .desktop-nav .nav-app-link .icon-symbol {
+    width: 18px;
+    height: 18px;
+  }
+
+  .site-account-menu {
+    display: none;
+  }
+
+  .site-header .header-action {
+    margin-left: auto;
+  }
+}

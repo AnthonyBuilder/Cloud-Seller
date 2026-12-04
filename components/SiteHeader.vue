@@ -60,6 +60,16 @@ onBeforeUnmount(() => {
       <NuxtLink to="/sobre">{{ t('marketing.header.about') }}</NuxtLink>
       <NuxtLink to="/contato">{{ t('marketing.header.contact') }}</NuxtLink>
       <NuxtLink to="/#planos">{{ t('marketing.header.plans') }}</NuxtLink>
+      <template v-if="loggedIn">
+        <span class="nav-app-label">Minha conta</span>
+        <NuxtLink class="nav-app-link" to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
+        <NuxtLink class="nav-app-link" to="/favoritos"><IconSymbol name="star" /> Favoritos</NuxtLink>
+        <NuxtLink class="nav-app-link" to="/backups"><IconSymbol name="cloud-upload" /> Backups</NuxtLink>
+        <NuxtLink class="nav-app-link" to="/trash"><IconSymbol name="trash" /> Lixeira</NuxtLink>
+        <NuxtLink class="nav-app-link" to="/subscription"><IconSymbol name="credit-card" /> Assinatura</NuxtLink>
+        <NuxtLink class="nav-app-link" to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
+        <button class="nav-app-link nav-app-logout" type="button" @click="logout"><IconSymbol name="close" /> Sair</button>
+      </template>
     </nav>
 
     <LocaleSwitcher class="header-locale-switcher" />
@@ -89,6 +99,8 @@ onBeforeUnmount(() => {
           <strong>{{ sessionName }}</strong>
           <span>{{ sessionEmail || 'Conta Cloud Seller' }}</span>
         </div>
+        <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
+        <NuxtLink to="/favoritos"><IconSymbol name="star" /> Favoritos</NuxtLink>
         <NuxtLink to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
         <NuxtLink to="/subscription"><IconSymbol name="credit-card" /> Assinatura</NuxtLink>
         <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> Backups</NuxtLink>
