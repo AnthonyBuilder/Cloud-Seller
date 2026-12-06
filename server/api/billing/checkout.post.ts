@@ -214,15 +214,25 @@ export default defineEventHandler(async (event) => {
 
   let customerId = existing?.paymentProvider === 'paddle' ? existing.paddleCustomerId : undefined
   if (!customerId) {
-    const customer = await paddleApiRequest<{ data?: { id?: string } }>('/customers', {
-      method: 'POST',
-      body: JSON.stringify({
-        email: payerEmail,
-        locale: uiLocale,
-        custom_data: { userId: user.sub },
-      }),
-    })
-    customerId = customer.data?.id
+    const customers = await paddleApiRequest<{
+      data?: Array<{ id?: string; email?: string }>
+    }>(`/customers?email=${encodeURIComponent(payerEmail)}`)
+    const existingCustomer = customers.data?.find(customer =>
+      customer.id && customer.email?.toLowerCase() === payerEmail.toLowerCase(),
+    )
+    customerId = existingCustomer?.id
+
+    if (!customerId) {
+      const customer = await paddleApiRequest<{ data?: { id?: string } }>('/customers', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: payerEmail,
+          locale: uiLocale,
+          custom_data: { userId: user.sub },
+        }),
+      })
+      customerId = customer.data?.id
+    }
     if (!customerId) {
       throw createError({ statusCode: 502, message: 'Paddle did not return a customer ID' })
     }
