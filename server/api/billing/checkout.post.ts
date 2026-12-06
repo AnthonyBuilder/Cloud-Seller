@@ -244,10 +244,9 @@ export default defineEventHandler(async (event) => {
       customer_id: customerId,
       items: [{ price_id: priceId, quantity: 1 }],
       collection_mode: 'automatic',
-      enable_checkout: true,
+      checkout: { url: null },
       custom_data: { userId: user.sub, planId: plan.id, interval, currency },
     }),
-
   })
 
   const transactionId = transaction.data?.id

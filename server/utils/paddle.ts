@@ -56,9 +56,20 @@ export async function paddleApiRequest<T>(path: string, init: RequestInit = {}):
   })
 
   if (!response.ok) {
+    const payload = await response.json() as {
+      error?: {
+        code?: unknown
+        errors?: Array<{ code?: unknown; field?: unknown }>
+      }
+    }
+    const errorCode = typeof payload.error?.code === 'string' ? payload.error.code : ''
+    const errorFields = (payload.error?.errors || [])
+      .flatMap(error => [error.field, error.code])
+      .filter((value): value is string => typeof value === 'string')
+    const diagnostics = [errorCode, ...errorFields].filter(Boolean).join(', ')
     throw createError({
       statusCode: 502,
-      statusMessage: `Paddle API request failed with status ${response.status}.`,
+      statusMessage: `Paddle API request failed with status ${response.status}${diagnostics ? ` (${diagnostics})` : ''}.`,
     })
   }
 
