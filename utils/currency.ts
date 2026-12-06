@@ -1,5 +1,5 @@
 import type { Currency } from './plan-catalog'
-import { EUROPE_COUNTRIES, type Locale } from './locale'
+import { EUROPE_COUNTRIES, type Locale } from './locale.ts'
 
 export type PaymentProviderName = 'stripe' | 'mercadopago'
 
