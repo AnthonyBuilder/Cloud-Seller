@@ -1,4 +1,5 @@
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
+import { summarizeFolders } from '../../../utils/folder-summary'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -11,17 +12,14 @@ export default defineEventHandler(async (event) => {
     : `${userPath}${folder === '/' ? '' : folder.slice(1)}`
 
   const client = createS3Client()
-  const objectPrefixes = []
   const objects = []
   let continuationToken: string | undefined
   do {
     const response = await client.send(new ListObjectsV2Command({
       Bucket: requireS3Bucket(),
       Prefix: prefix,
-      ...(!allFiles ? { Delimiter: '/' } : {}),
       ContinuationToken: continuationToken,
     }))
-    objectPrefixes.push(...(response.CommonPrefixes || []))
     objects.push(...(response.Contents || []))
     continuationToken = response.NextContinuationToken
   } while (continuationToken)
@@ -45,16 +43,10 @@ export default defineEventHandler(async (event) => {
     return { folder: '/', folders: [], files }
   }
 
-  const folders = objectPrefixes.map(item => {
-    const relative = item.Prefix!.slice(prefix.length).replace(/\/$/, '')
-    return {
-      name: relative,
-      path: `${folder === '/' ? '/' : folder}${relative}/`,
-    }
-  })
+  const folders = summarizeFolders(objects, prefix, folder)
 
   const files = objects
-    .filter(item => item.Key !== prefix)
+    .filter(item => item.Key && item.Key !== prefix && !item.Key.slice(prefix.length).includes('/'))
     .map(item => ({
       key: item.Key!,
       name: item.Key!.slice(prefix.length),

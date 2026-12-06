@@ -126,6 +126,8 @@ const messages: Messages = {
   'dash.heading.size': 'Size',
   'dash.heading.modified': 'Modified',
   'dash.folder.label': 'Folder',
+  'dash.folder.sizeHint': 'Total size of files and subfolders',
+  'dash.folder.modifiedHint': 'Most recent date of the folder or its contents',
   'dash.folder.move': 'Move folder',
   'dash.folder.moveAria': 'Move folder {name}',
   'dash.folder.rename': 'Rename folder',

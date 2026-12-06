@@ -63,6 +63,8 @@ type CloudFolder = {
   path: string
   name: string
   parent: string
+  size?: number
+  modified?: number
 }
 type DesktopBackup = {
   deviceId: string
@@ -302,7 +304,7 @@ async function refreshStorage() {
   if (awsMode.value) {
     const result = await $fetch<{
       folder: string
-      folders: { name: string; path: string }[]
+      folders: { name: string; path: string; size: number; modified: string }[]
       files: { key: string; name: string; size: number; modified: string; folder?: string }[]
     }>('/api/files/list', {
       headers: authHeaders(),
@@ -315,6 +317,8 @@ async function refreshStorage() {
       path: folder.path,
       name: folder.name,
       parent: currentFolder.value,
+      size: folder.size,
+      modified: folder.modified ? new Date(folder.modified).getTime() : undefined,
     }))
     files.value = result.files.map(file => ({
       id: file.key,
@@ -327,8 +331,20 @@ async function refreshStorage() {
     }))
     return
   }
-  folders.value = await getAll<CloudFolder>('folders')
-  files.value = await getAll<CloudFile>('files')
+  const localFolders = await getAll<CloudFolder>('folders')
+  const localFiles = await getAll<CloudFile>('files')
+  folders.value = localFolders.map(folder => {
+    const descendants = localFiles.filter(file => file.folder.startsWith(folder.path))
+    const latestFile = descendants.reduce((latest, file) => Math.max(latest, file.modified), 0)
+    const latestFolder = localFolders.reduce((latest, item) =>
+      item.path.startsWith(folder.path) ? Math.max(latest, item.modified ?? 0) : latest, 0)
+    return {
+      ...folder,
+      size: descendants.reduce((total, file) => total + file.size, 0),
+      modified: Math.max(latestFile, latestFolder) || undefined,
+    }
+  })
+  files.value = localFiles
 }
 
 async function refreshSubscription() {
@@ -682,6 +698,7 @@ async function confirmCreateFolder() {
     path: normalized,
     name: cleanName,
     parent: currentFolder.value,
+    modified: Date.now(),
   })
   await refreshStorage()
   showFolderModal.value = false
@@ -1791,8 +1808,8 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               <strong>{{ folder.name }}</strong>
               <span v-if="dropTargetFolder === folder.path" class="folder-drop-label">{{ t('dash.drop.moveHere') }}</span>
             </button>
-            <span class="file-size">{{ t('dash.folder.label') }}</span>
-            <span class="file-modified">—</span>
+            <span class="file-size" :title="t('dash.folder.sizeHint')">{{ formatSize(folder.size ?? 0) }}</span>
+            <span class="file-modified" :title="t('dash.folder.modifiedHint')">{{ folder.modified ? formatDate(folder.modified) : '—' }}</span>
             <div class="file-actions">
               <button
                 class="icon-action-button"

@@ -11561,10 +11561,6 @@ h1, h2, h3, h4, p, li {
   }
 }
 
-.file-explorer .file-row[draggable="true"] {
-  cursor: grab;
-}
-
 .file-explorer .file-row.is-dragging {
   opacity: .42;
 }

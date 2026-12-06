@@ -126,6 +126,8 @@ const messages: Messages = {
   'dash.heading.size': 'Tamanho',
   'dash.heading.modified': 'Modificado',
   'dash.folder.label': 'Pasta',
+  'dash.folder.sizeHint': 'Tamanho total dos arquivos e subpastas',
+  'dash.folder.modifiedHint': 'Data mais recente da pasta ou de seu conteúdo',
   'dash.folder.move': 'Mover pasta',
   'dash.folder.moveAria': 'Mover pasta {name}',
   'dash.folder.rename': 'Renomear pasta',
