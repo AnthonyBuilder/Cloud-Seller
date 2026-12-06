@@ -5,7 +5,7 @@ TypeScript e Nuxt. O Nuxt gera a aplicação para implantação na Vercel.
 
 ## Requisitos
 
-- Node.js 20 ou superior
+- Node.js 22.6 ou superior (recomendado: Node.js 22 LTS)
 - npm
 
 ## Desenvolvimento
@@ -65,7 +65,7 @@ Os planos ficam em `utils/plan-catalog.ts`, fonte única para cobrança e págin
 um preço, altere apenas esse arquivo. Os valores são tabelas fixas por moeda (centavos), nunca
 conversão de câmbio ao vivo.
 
-**Ciclos:** mensal e anual (anual = 10 mensalidades, 2 meses grátis). O ciclo contratado fica gravado na assinatura
+**Ciclos:** mensal e anual (anual = 11 mensalidades, 1 mês grátis). O ciclo contratado fica gravado na assinatura
 (`billingInterval`). No Stripe o plano anual usa `interval: year`; no Mercado Pago, cobrança a cada 12 meses
 (teste antes de divulgar; veja `docs/OPERACAO.md`).
 
@@ -79,15 +79,16 @@ localmente, envie o header, por exemplo `curl -H "x-vercel-ip-country: US" http:
 
 | Plano     | Espaço | `seguro` (padrão) BRL / USD | `competitivo` BRL / USD / EUR |
 |-----------|--------|-----------------------------|-------------------------------|
-| Essencial | 100 GB | R$ 14,90 / US$ 3,99         | R$ 9,90 / US$ 2,99 / € 2,99   |
-| Pro       | 500 GB | R$ 59,90 / US$ 12,99        | R$ 34,90 / US$ 8,99 / € 8,49  |
-| Família   | 1 TB   | R$ 109,90 / US$ 22,99       | R$ 64,90 / US$ 15,99 / € 14,99 |
+| Essencial | 100 GB | R$ 21,90 / US$ 3,99         | R$ 10,90 / US$ 2,99 / € 2,99   |
+| Pro       | 500 GB | R$ 79,90 / US$ 12,99        | R$ 36,90 / US$ 8,99 / € 8,49  |
+| Família   | 1 TB   | R$ 119,90 / US$ 22,99       | R$ 64,90 / US$ 15,99 / € 14,99 |
 
-- `seguro`: preços para o storage atual em S3 Standard, que cobra pelo download. Mesmo assim a margem
-  só fecha com pouco download; meça o uso real.
+- `seguro`: preços para o storage atual em S3 Standard, que cobra pelo download. A margem depende do uso
+  e do tráfego reais; valide as premissas do `margin-check` com métricas de produção antes de alterar o livro.
 - `competitivo`: preços próximos do Google One e do iCloud. **Só ative depois de migrar o storage** para
   Backblaze B2 ou Cloudflare R2 (`S3_ENDPOINT` já é suportado). Em S3 Standard esses preços dão prejuízo.
-- EUR fica desligada até configurar IVA (Stripe Tax/OSS). Os valores em EUR já incluem IVA.
+- EUR fica desligada até configurar IVA (Stripe Tax/OSS) e validar a margem de todos os ciclos com `NUXT_PUBLIC_ENABLE_EUR=true npm run margin-check`.
+  Com as premissas atuais, o anual Pro em EUR ainda fica abaixo do mínimo; ajuste o preço antes de habilitar.
 - Assinantes antigos mantêm o valor contratado: o preço é fixado no Stripe/Mercado Pago na assinatura.
 
 Verificações antes de mudar preços ou storage:

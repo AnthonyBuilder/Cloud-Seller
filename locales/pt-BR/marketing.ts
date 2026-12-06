@@ -75,7 +75,7 @@ const messages: Messages = {
   'marketing.home.plans.subtitle': 'Sem complicação. Encontre o tamanho certo para sua vida.',
   'marketing.home.plans.cycleLabel': 'Ciclo de cobrança',
   'marketing.home.plans.monthly': 'Mensal',
-  'marketing.home.plans.yearly': 'Anual · 2 meses grátis',
+  'marketing.home.plans.yearly': 'Anual · 1 mês grátis',
   'marketing.home.plans.currencyLabel': 'Moeda',
   'marketing.home.plans.popular': 'MAIS ESCOLHIDO',
   'marketing.home.plans.perYear': '/ano',
