@@ -2,6 +2,7 @@ import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { getFileCategory, type FileCategory } from '../../utils/file-types'
+import { addLargestFile, type LargestFile } from '../../utils/largest-files'
 import { buildPlanCatalog, resolvePriceBook, type BillingInterval, type CatalogPlan, type Currency } from '../../utils/plan-catalog'
 
 // Preços e cotas ficam em utils/plan-catalog.ts (fonte única, também usada na home).
@@ -163,11 +164,13 @@ export async function getStorageUsageSummary(userId: string) {
   }
   let continuationToken: string | undefined
   let usedBytes = 0
+  const prefix = userPrefix(userId)
+  const largestFiles: LargestFile[] = []
 
   do {
     const response = await client.send(new ListObjectsV2Command({
       Bucket: bucket,
-      Prefix: userPrefix(userId),
+      Prefix: prefix,
       ContinuationToken: continuationToken,
     }))
     for (const object of response.Contents || []) {
@@ -176,12 +179,13 @@ export async function getStorageUsageSummary(userId: string) {
       const category = getFileCategory(object.Key.split('/').pop() || object.Key)
       usageByCategory[category].bytes += object.Size || 0
       usageByCategory[category].count++
+      addLargestFile(largestFiles, object.Key, prefix, object.Size || 0)
     }
     continuationToken = response.NextContinuationToken
   } while (continuationToken)
 
   const trashBytes = await getTrashBytes(client, bucket, userId)
-  return { usedBytes: usedBytes + trashBytes, trashBytes, usageByCategory }
+  return { usedBytes: usedBytes + trashBytes, trashBytes, usageByCategory, largestFiles }
 }
 
 export async function createActiveSubscription(userId: string, plan: StoragePlan) {

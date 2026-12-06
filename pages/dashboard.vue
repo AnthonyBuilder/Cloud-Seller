@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
+import type { ShareDuration } from '~/utils/file-sharing'
 import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
 import { clearStoredSession, isUnauthorizedError, isJwtExpired } from '~/utils/session'
 
@@ -44,7 +45,9 @@ type StorageSummary = {
     trialEndsAt?: number
   } | null
   usedBytes: number
+  trashBytes: number
   usageByCategory: Record<FileCategory, { bytes: number; count: number }>
+  largestFiles: Array<{ key: string; name: string; folder: string; size: number }>
 }
 type CloudFile = {
   id: string
@@ -102,7 +105,7 @@ const latestDesktopBackup = computed(() => {
     .map(device => device.lastBackupAt)
     .filter((value): value is string => Boolean(value))
     .sort((a, b) => b.localeCompare(a))
-  return dates[0] ? formatDesktopDate(dates[0]) : 'Ainda não realizado'
+  return dates[0] ? formatDesktopDate(dates[0]) : t('dash.backup.never')
 })
 const previewFileItem = ref<CloudFile | null>(null)
 const previewUrl = ref('')
@@ -126,6 +129,12 @@ const managementName = ref('')
 const destinationFolder = ref('/')
 const managingItem = ref(false)
 const readOnlyStorage = computed(() => storageSummary.value?.subscription?.status === 'expired')
+const shareFileItem = ref<CloudFile | null>(null)
+const shareDuration = ref<ShareDuration>(86400)
+const shareUrl = ref('')
+const shareError = ref('')
+const shareCopied = ref(false)
+const shareLoading = ref(false)
 let db: IDBDatabase | null = null
 let trialExpiryTimer: number | undefined
 let desktopBackupSyncTimer: number | undefined
@@ -408,6 +417,10 @@ const storagePercent = computed(() => {
   const quota = summary?.subscription?.quotaBytes || 0
   return summary && quota ? Math.min(100, (summary.usedBytes / quota) * 100) : 0
 })
+const availableBytes = computed(() => {
+  const summary = storageSummary.value
+  return summary?.subscription ? Math.max(0, summary.subscription.quotaBytes - summary.usedBytes) : null
+})
 const uploadBlocked = computed(() => {
   const summary = storageSummary.value
   return !summary?.subscription
@@ -518,6 +531,64 @@ async function goToBreadcrumb(path: string) {
     await refreshStorage()
   } catch (caught) {
     uploadMessage.value = serverError(caught, t('dash.msg.folderLoad'))
+  }
+}
+
+async function openLargestFile(file: { folder: string; name: string }) {
+  currentCollection.value = 'all'
+  await navigateTo({ path: '/dashboard', query: {} })
+  currentFolder.value = normalizePath(file.folder)
+  search.value = file.name
+  typeFilter.value = 'all'
+  clearSelection()
+  try {
+    await refreshStorage()
+  } catch (caught) {
+    uploadMessage.value = serverError(caught, t('dash.msg.folderOpen'))
+  }
+}
+
+function openShare(file: CloudFile) {
+  shareFileItem.value = file
+  shareDuration.value = 86400
+  shareUrl.value = ''
+  shareError.value = ''
+  shareCopied.value = false
+}
+
+async function createShareLink() {
+  const file = shareFileItem.value
+  if (!file || shareLoading.value) return
+  shareLoading.value = true
+  shareError.value = ''
+  shareUrl.value = ''
+  shareCopied.value = false
+  try {
+    const result = await $fetch<{ url: string }>('/api/files/share', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: { key: file.id, expiresIn: shareDuration.value },
+    })
+    if (shareFileItem.value === file) shareUrl.value = result.url
+  } catch (caught) {
+    if (isUnauthorizedError(caught)) {
+      clearStoredSession()
+      await navigateTo('/login?reauth=1')
+    } else if (shareFileItem.value === file) {
+      shareError.value = serverError(caught, t('dash.share.failed'))
+    }
+  } finally {
+    shareLoading.value = false
+  }
+}
+
+async function copyShareLink() {
+  try {
+    await navigator.clipboard.writeText(shareUrl.value)
+    shareCopied.value = true
+    shareError.value = ''
+  } catch {
+    shareError.value = t('dash.share.copyFailed')
   }
 }
 
@@ -901,6 +972,11 @@ async function deleteFile(file: CloudFile) {
     })
     await refreshStorage()
     uploadMessage.value = t('dash.file.deleted', { name: file.name })
+    try {
+      await refreshSubscription()
+    } catch (caught) {
+      uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
+    }
     return
   }
   await deleteRecord('files', file.id)
@@ -922,6 +998,11 @@ async function deleteFolder(folder: CloudFolder) {
     })
     await refreshStorage()
     uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
+    try {
+      await refreshSubscription()
+    } catch (caught) {
+      uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
+    }
     return
   }
 
@@ -1043,6 +1124,11 @@ async function saveManagement() {
     clearSelection()
     uploadMessage.value = t(target.kind === 'file' ? 'dash.manage.fileUpdated' : 'dash.manage.folderUpdated', { name: target.name })
     closeManagement()
+    try {
+      await refreshSubscription()
+    } catch (caught) {
+      uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
+    }
   } catch (caught) {
     uploadMessage.value = serverError(caught, t('dash.manage.fail'))
   } finally {
@@ -1188,36 +1274,71 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         {{ t('dash.alert.quota') }}
       </div>
 
-      <section class="dashboard-overview-cards" aria-label="Resumo da nuvem">
+      <section class="dashboard-overview-cards" :aria-label="t('dash.overview.label')">
         <article class="dashboard-overview-card">
-          <span class="dashboard-overview-card-icon"><IconSymbol name="folder" /></span>
+          <span class="dashboard-overview-card-icon"><IconSymbol name="hard-drive" /></span>
           <div>
-            <small>Armazenamento usado</small>
+            <small>{{ t('dash.overview.used') }}</small>
             <strong>{{ formatSize(storageSummary?.usedBytes || 0) }}</strong>
-            <span>{{ storageSummary?.subscription?.storage || 'Plano não informado' }}</span>
+            <span>{{ t('dash.storage.of', { total: storageSummary?.subscription?.storage || '—' }) }}</span>
           </div>
-          <NuxtLink to="/subscription" aria-label="Gerenciar armazenamento"><IconSymbol name="arrow-right" /></NuxtLink>
+          <NuxtLink to="/subscription" :aria-label="t('dash.storage.billing')"><IconSymbol name="arrow-right" /></NuxtLink>
         </article>
         <article class="dashboard-overview-card">
-          <span class="dashboard-overview-card-icon"><IconSymbol name="cloud-upload" /></span>
+          <span class="dashboard-overview-card-icon"><IconSymbol name="cloud-check" /></span>
           <div>
-            <small>Computadores protegidos</small>
-            <strong>{{ activeBackupCount }}</strong>
-            <span>{{ desktopBackups.length }} dispositivo{{ desktopBackups.length === 1 ? '' : 's' }} sincronizado{{ desktopBackups.length === 1 ? '' : 's' }}</span>
+            <small>{{ t('dash.overview.available') }}</small>
+            <strong>{{ availableBytes === null ? '—' : formatSize(availableBytes) }}</strong>
+            <span>{{ t('dash.overview.freeSpace') }}</span>
           </div>
-          <NuxtLink to="/backups" aria-label="Abrir página de backups"><IconSymbol name="arrow-right" /></NuxtLink>
+          <NuxtLink to="/subscription" :aria-label="t('dash.storage.billing')"><IconSymbol name="arrow-right" /></NuxtLink>
         </article>
         <article class="dashboard-overview-card">
           <span class="dashboard-overview-card-icon"><IconSymbol name="document" /></span>
           <div>
-            <small>Arquivos no armazenamento</small>
+            <small>{{ t('dash.overview.files') }}</small>
             <strong>{{ totalFileCount }}</strong>
-            <span>{{ currentCollection === 'recent' ? 'Recentes' : currentCollection === 'favorites' ? 'Favoritos' : 'Todos os arquivos' }}</span>
+            <span>{{ currentCollection === 'recent' ? t('dash.nav.recent') : currentCollection === 'favorites' ? t('dash.nav.favorites') : t('dash.overview.allFiles') }}</span>
           </div>
-          <button type="button" aria-label="Enviar arquivos" :disabled="uploadBlocked || isUploading" @click="fileInput?.click()">
+          <button type="button" :aria-label="t('dash.upload.button')" :disabled="uploadBlocked || isUploading" @click="fileInput?.click()">
             <IconSymbol name="upload" />
           </button>
         </article>
+      </section>
+
+      <section v-if="storageSummary" class="storage-insights" :aria-label="t('dash.insights.label')">
+        <div class="storage-insights-summary">
+          <div class="storage-insights-heading">
+            <div>
+              <span class="storage-insights-eyebrow">{{ t('dash.insights.eyebrow') }}</span>
+              <h2>{{ t('dash.insights.title') }}</h2>
+            </div>
+            <strong>{{ Math.round(storagePercent) }}%</strong>
+          </div>
+          <div
+            class="storage-insights-bar"
+            role="progressbar"
+            :aria-label="t('dash.insights.title')"
+            :aria-valuenow="Math.round(storagePercent)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          ><span :style="{ width: `${storagePercent}%` }" /></div>
+          <p>{{ t('dash.insights.usage', { used: formatSize(storageSummary.usedBytes), total: storageSummary.subscription?.storage || '—' }) }}</p>
+          <NuxtLink to="/trash">{{ t('dash.insights.trash', { size: formatSize(storageSummary.trashBytes) }) }} <IconSymbol name="arrow-right" /></NuxtLink>
+        </div>
+        <div class="largest-files">
+          <div class="largest-files-heading">
+            <h2>{{ t('dash.insights.largest') }}</h2>
+            <span>{{ t('dash.insights.topFive') }}</span>
+          </div>
+          <p v-if="!storageSummary.largestFiles.length" class="largest-files-empty">{{ t('dash.insights.empty') }}</p>
+          <button v-for="file in storageSummary.largestFiles" :key="file.key" type="button" class="largest-file" @click="openLargestFile(file)">
+            <span class="largest-file-icon"><IconSymbol name="document" /></span>
+            <span class="largest-file-name"><strong>{{ file.name }}</strong><small>{{ file.folder }}</small></span>
+            <span class="largest-file-size">{{ formatSize(file.size) }}</span>
+            <IconSymbol name="arrow-right" />
+          </button>
+        </div>
       </section>
 
       <div class="dashboard-toolbar">
@@ -1244,23 +1365,23 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       <section class="backup-status-panel" aria-labelledby="backup-status-title">
         <div class="backup-status-heading">
           <div>
-            <span class="eyebrow">BACKUP</span>
-            <h2 id="backup-status-title">Computadores protegidos</h2>
+            <span class="eyebrow">{{ t('dash.backup.eyebrow') }}</span>
+            <h2 id="backup-status-title">{{ t('dash.backup.title') }}</h2>
           </div>
-          <NuxtLink class="text-link" to="/backups">Ver todos os backups</NuxtLink>
+          <NuxtLink class="text-link" to="/backups">{{ t('dash.backup.viewAll') }}</NuxtLink>
         </div>
         <div class="backup-overview">
           <article>
             <span class="backup-overview-icon">●</span>
-            <div><small>Computadores ativos</small><strong>{{ activeBackupCount }}</strong></div>
+            <div><small>{{ t('dash.backup.activeDevices') }}</small><strong>{{ activeBackupCount }}</strong></div>
           </article>
           <article>
             <span class="backup-overview-icon">#</span>
-            <div><small>Arquivos protegidos</small><strong>{{ protectedFileCount }}</strong></div>
+            <div><small>{{ t('dash.backup.protectedFiles') }}</small><strong>{{ protectedFileCount }}</strong></div>
           </article>
           <article>
             <span class="backup-overview-icon">↻</span>
-            <div><small>Último backup</small><strong>{{ latestDesktopBackup }}</strong></div>
+            <div><small>{{ t('dash.backup.lastBackup') }}</small><strong>{{ latestDesktopBackup }}</strong></div>
           </article>
         </div>
         <div v-if="desktopBackups.length" class="backup-device-list">
@@ -1269,27 +1390,27 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               <span class="backup-status-dot" :class="{ active: device.active }"></span>
               <div>
                 <strong>{{ device.deviceName }}</strong>
-                <small>{{ device.active ? 'Backup ativo' : 'Backup inativo' }}</small>
+                <small>{{ device.active ? t('dash.backup.active') : t('dash.backup.inactive') }}</small>
               </div>
             </div>
             <dl>
-              <div><dt>Último backup</dt><dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd></div>
-              <div><dt>Próximo agendamento</dt><dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd></div>
-              <div><dt>Arquivos protegidos</dt><dd>{{ device.filesBackedUp }}</dd></div>
+              <div><dt>{{ t('dash.backup.lastBackup') }}</dt><dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd></div>
+              <div><dt>{{ t('dash.backup.nextBackup') }}</dt><dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd></div>
+              <div><dt>{{ t('dash.backup.protectedFiles') }}</dt><dd>{{ device.filesBackedUp }}</dd></div>
             </dl>
             <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
             <p v-if="device.folders.length" class="backup-status-folders">
-              Pastas protegidas: {{ device.folders.join(', ') }}
+              {{ t('dash.backup.protectedFolders') }} {{ device.folders.join(', ') }}
             </p>
           </article>
         </div>
         <div v-else class="backup-empty-state">
           <span><IconSymbol name="cloud-upload" /></span>
           <div>
-            <strong>Nenhum computador configurado</strong>
-            <p>Instale o aplicativo de backup e selecione as pastas que deseja proteger.</p>
+            <strong>{{ t('dash.backup.emptyTitle') }}</strong>
+            <p>{{ t('dash.backup.emptyText') }}</p>
           </div>
-          <NuxtLink class="button button-primary button-small" to="/backups">Configurar backup</NuxtLink>
+          <NuxtLink class="button button-primary button-small" to="/backups">{{ t('dash.backup.configure') }}</NuxtLink>
         </div>
       </section>
 
@@ -1563,6 +1684,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 <IconSymbol name="edit" />
               </button>
               <button class="icon-action-button download-button" type="button" :aria-label="t('dash.file.downloadAria', { name: file.name })" :title="t('dash.file.download')" @click="downloadFile(file)"><IconSymbol name="download" /></button>
+              <button v-if="awsMode" class="icon-action-button" type="button" :aria-label="t('dash.share.aria', { name: file.name })" :title="t('dash.share.button')" @click="openShare(file)"><IconSymbol name="share" /></button>
               <button class="icon-action-button delete-button" type="button" :disabled="readOnlyStorage" :aria-label="t('dash.file.deleteAria', { name: file.name })" :title="t('dash.file.delete')" @click="deleteFile(file)"><IconSymbol name="trash" /></button>
             </div>
           </article>
@@ -1591,6 +1713,36 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </div>
     </section>
+
+    <div v-if="shareFileItem" class="folder-modal-backdrop" role="presentation" @click.self="shareFileItem = null">
+      <form class="folder-modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" @submit.prevent="createShareLink" @keydown.esc.stop="shareFileItem = null">
+        <span class="eyebrow">{{ t('dash.share.eyebrow') }}</span>
+        <h2 id="share-modal-title">{{ t('dash.share.title') }}</h2>
+        <p class="share-file-name">{{ shareFileItem.name }}</p>
+        <p class="share-warning">{{ t('dash.share.warning') }}</p>
+        <label class="modal-field">
+          <span>{{ t('dash.share.duration') }}</span>
+          <select v-model.number="shareDuration" :disabled="shareLoading" autofocus @change="shareUrl = ''; shareCopied = false">
+            <option :value="3600">{{ t('dash.share.hour') }}</option>
+            <option :value="86400">{{ t('dash.share.day') }}</option>
+            <option :value="604800">{{ t('dash.share.week') }}</option>
+          </select>
+        </label>
+        <label v-if="shareUrl" class="modal-field share-link-field">
+          <span>{{ t('dash.share.link') }}</span>
+          <input :value="shareUrl" type="text" readonly @focus="($event.target as HTMLInputElement).select()" />
+        </label>
+        <p v-if="shareError" class="share-error" role="alert">{{ shareError }}</p>
+        <p v-if="shareCopied" class="share-success" role="status">{{ t('dash.share.copied') }}</p>
+        <div class="folder-modal-actions">
+          <button type="button" class="folder-button" @click="shareFileItem = null">{{ t('dash.preview.close') }}</button>
+          <button v-if="shareUrl" type="button" class="folder-button" @click="copyShareLink">{{ t('dash.share.copy') }}</button>
+          <button type="submit" class="upload-button" :disabled="shareLoading">
+            {{ shareLoading ? t('dash.share.creating') : shareUrl ? t('dash.share.newLink') : t('dash.share.create') }}
+          </button>
+        </div>
+      </form>
+    </div>
 
     <div v-if="showFolderModal" class="folder-modal-backdrop" role="presentation" @click.self="showFolderModal = false">
       <form class="folder-modal" @submit.prevent="confirmCreateFolder">

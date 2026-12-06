@@ -25,6 +25,15 @@ Abra o endereço mostrado pelo Nuxt no terminal.
 4. Configure as variáveis de ambiente necessárias no projeto Vercel antes de habilitar
    integrações.
 
+### Compartilhamento de arquivos
+
+No dashboard, cada arquivo na nuvem pode gerar um link de download válido por 1 hora,
+24 horas ou 7 dias. Qualquer pessoa com o link pode baixar o arquivo. Os links não podem
+ser revogados individualmente; removê-lo ou movê-lo invalida o acesso ao caminho original.
+Credenciais temporárias do S3 precisam durar mais que o prazo escolhido. Alterar ou revogar
+as credenciais pode invalidar links antes do prazo. Credenciais temporárias sem prazo de
+expiração verificável não permitem gerar links.
+
 ### Cobrança Paddle (novas assinaturas em USD/EUR)
 
 Novos checkouts internacionais são criados pela API do Paddle; o navegador é redirecionado

@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
       usedBytes: usage.usedBytes,
       trashBytes: usage.trashBytes,
       usageByCategory: usage.usageByCategory,
+      largestFiles: usage.largestFiles,
       canStartFreeTrial: true,
     }
   }
@@ -66,6 +67,7 @@ export default defineEventHandler(async (event) => {
     usedBytes: usage.usedBytes,
     trashBytes: usage.trashBytes,
     usageByCategory: usage.usageByCategory,
+    largestFiles: usage.largestFiles,
     canStartFreeTrial: canStartFreeTrial(record),
   }
 })
