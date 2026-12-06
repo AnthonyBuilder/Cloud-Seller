@@ -83,6 +83,7 @@ type ManagementTarget = {
 
 const DB_NAME = 'cloud-seller-files'
 const RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
+const FILE_DRAG_TYPE = 'application/x-cloud-seller-file'
 const route = useRoute()
 const session = ref<UserSession | null>(null)
 const files = ref<CloudFile[]>([])
@@ -121,6 +122,9 @@ const typeFilter = ref<FileCategory | 'all'>('all')
 const showOrganizationControls = ref(false)
 const favoriteFileIds = ref<string[]>([])
 const selectedFileIds = ref<string[]>([])
+const draggedFileIds = ref<string[]>([])
+const dropTargetFolder = ref<string | null>(null)
+const movingDroppedFiles = ref(false)
 const bulkActionRunning = ref(false)
 const bulkProgress = ref('')
 const managementTarget = ref<ManagementTarget | null>(null)
@@ -336,6 +340,10 @@ async function refreshDesktopBackups() {
 function guessMime(name: string) {
   const extension = name.split('.').pop()?.toLowerCase()
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) return `image/${extension === 'jpg' ? 'jpeg' : extension}`
+  if (extension === 'mp3') return 'audio/mpeg'
+  if (extension === 'm4a') return 'audio/mp4'
+  if (['oga', 'ogg'].includes(extension || '')) return 'audio/ogg'
+  if (extension === 'wav') return 'audio/wav'
   if (extension === 'pdf') return 'application/pdf'
   if (extension === 'csv') return 'text/csv'
   if (extension === 'txt') return 'text/plain'
@@ -345,7 +353,7 @@ function guessMime(name: string) {
 
 function supportsPreview(file: CloudFile) {
   const extension = file.name.split('.').pop()?.toLowerCase()
-  return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'csv'].includes(extension || '')
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'csv', 'm4a', 'mp3', 'oga', 'ogg', 'wav'].includes(extension || '')
 }
 
 function normalizePath(path: string) {
@@ -505,6 +513,7 @@ onUnmounted(() => {
   if (desktopBackupSyncTimer !== undefined) {
     window.clearInterval(desktopBackupSyncTimer)
   }
+  closePreview()
 })
 
 function logout() {
@@ -651,7 +660,136 @@ async function confirmCreateFolder() {
   uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
 }
 
+function isInternalFileDrag(event: DragEvent) {
+  return Boolean(event.dataTransfer?.types.includes(FILE_DRAG_TYPE))
+}
+
+function startFileDrag(event: DragEvent, file: CloudFile) {
+  if (readOnlyStorage.value || !event.dataTransfer) {
+    event.preventDefault()
+    return
+  }
+  const visibleSelectedIds = selectedFiles.value.map(selectedFile => selectedFile.id)
+  const ids = visibleSelectedIds.includes(file.id)
+    ? visibleSelectedIds
+    : [file.id]
+  event.dataTransfer.setData(FILE_DRAG_TYPE, JSON.stringify(ids))
+  event.dataTransfer.effectAllowed = 'move'
+  draggedFileIds.value = ids
+}
+
+function finishFileDrag() {
+  draggedFileIds.value = []
+  dropTargetFolder.value = null
+}
+
+function handleFolderDragEnter(event: DragEvent, folder: CloudFolder) {
+  if (!isInternalFileDrag(event) || readOnlyStorage.value || movingDroppedFiles.value) return
+  dropTargetFolder.value = folder.path
+}
+
+function handleFolderDragOver(event: DragEvent, folder: CloudFolder) {
+  if (!isInternalFileDrag(event) || readOnlyStorage.value || movingDroppedFiles.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dropTargetFolder.value = folder.path
+}
+
+function handleFolderDragLeave(event: DragEvent, folder: CloudFolder) {
+  const target = event.relatedTarget
+  if (event.currentTarget instanceof HTMLElement && target instanceof Node && event.currentTarget.contains(target)) return
+  if (dropTargetFolder.value === folder.path) dropTargetFolder.value = null
+}
+
+function readDraggedFileIds(event: DragEvent) {
+  const payload = event.dataTransfer?.getData(FILE_DRAG_TYPE)
+  if (!payload) return []
+  try {
+    const parsed: unknown = JSON.parse(payload)
+    return Array.isArray(parsed) && parsed.every(id => typeof id === 'string')
+      ? [...new Set(parsed)]
+      : []
+  } catch {
+    return []
+  }
+}
+
+async function moveDroppedFiles(event: DragEvent, folder: CloudFolder) {
+  if (!isInternalFileDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  const ids = readDraggedFileIds(event)
+  finishFileDrag()
+  if (!ids.length || movingDroppedFiles.value) return
+  if (readOnlyStorage.value) {
+    uploadMessage.value = t('dash.msg.readOnly')
+    return
+  }
+
+  const targets = ids
+    .map(id => files.value.find(file => file.id === id))
+    .filter((file): file is CloudFile => file !== undefined && file.folder !== folder.path)
+  if (!targets.length) {
+    uploadMessage.value = t('dash.dragDrop.alreadyThere')
+    return
+  }
+
+  movingDroppedFiles.value = true
+  const movedIds: string[] = []
+  const failures: string[] = []
+  try {
+    for (const file of targets) {
+      try {
+        if (awsMode.value) {
+          const result = await $fetch<{ key?: string }>('/api/files/relocate', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: {
+              kind: 'file',
+              source: file.id,
+              destinationFolder: folder.path,
+              newName: file.name,
+            },
+          })
+          if (result.key) remapFavoritePrefix(file.id, result.key)
+        } else {
+          const collision = files.value.some(item =>
+            item.id !== file.id && item.folder === folder.path && item.name === file.name,
+          )
+          if (collision) throw new Error(t('dash.manage.fileExists'))
+          await saveRecord('files', { ...file, folder: folder.path })
+        }
+        movedIds.push(file.id)
+      } catch (caught) {
+        failures.push(`${file.name}: ${serverError(caught, t('dash.manage.fail'))}`)
+      }
+    }
+
+    if (movedIds.length) {
+      selectedFileIds.value = selectedFileIds.value.filter(id => !movedIds.includes(id))
+      try {
+        await refreshStorage()
+      } catch (caught) {
+        failures.push(serverError(caught, t('dash.msg.storageLoad')))
+      }
+    }
+
+    uploadMessage.value = failures.length
+      ? movedIds.length
+        ? t('dash.dragDrop.partial', {
+          count: movedIds.length,
+          folder: folder.name,
+          failures: failures.join('; '),
+        })
+        : t('dash.dragDrop.failed', { failures: failures.join('; ') })
+      : tp('dash.dragDrop.done', movedIds.length, { folder: folder.name })
+  } finally {
+    movingDroppedFiles.value = false
+  }
+}
+
 function handleDragEnter(event: DragEvent) {
+  if (isInternalFileDrag(event)) return
   if (event.dataTransfer?.types.includes('Files')) isDraggingFiles.value = true
 }
 
@@ -663,6 +801,7 @@ function handleDragLeave(event: DragEvent) {
 }
 
 async function handleFileDrop(event: DragEvent) {
+  if (isInternalFileDrag(event)) return
   isDraggingFiles.value = false
   const droppedFiles = Array.from(event.dataTransfer?.files || [])
   if (!droppedFiles.length) return
@@ -1499,11 +1638,16 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             v-for="folder in currentFolders"
             :key="folder.path"
             class="file-row folder-row"
-            :class="{ 'grid-item': viewMode === 'grid' }"
+            :class="{ 'grid-item': viewMode === 'grid', 'is-drop-target': dropTargetFolder === folder.path }"
+            @dragenter="handleFolderDragEnter($event, folder)"
+            @dragover="handleFolderDragOver($event, folder)"
+            @dragleave="handleFolderDragLeave($event, folder)"
+            @drop="moveDroppedFiles($event, folder)"
           >
             <button class="folder-name" type="button" @click="openFolder(folder)">
               <span class="folder-icon"><IconSymbol name="folder" /></span>
               <strong>{{ folder.name }}</strong>
+              <span v-if="dropTargetFolder === folder.path" class="folder-drop-label">{{ t('dash.drop.moveHere') }}</span>
             </button>
             <span class="file-size">{{ t('dash.folder.label') }}</span>
             <span class="file-modified">—</span>
@@ -1545,7 +1689,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             v-for="file in currentFiles"
             :key="file.id"
             class="file-row"
-            :class="{ 'grid-item': viewMode === 'grid', 'is-selected': selectedFileIds.includes(file.id) }"
+            :class="{
+              'grid-item': viewMode === 'grid',
+              'is-selected': selectedFileIds.includes(file.id),
+              'is-dragging': draggedFileIds.includes(file.id),
+            }"
+            :draggable="!readOnlyStorage"
+            @dragstart="startFileDrag($event, file)"
+            @dragend="finishFileDrag"
           >
             <div class="file-name">
               <input
@@ -1571,7 +1722,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 <IconSymbol v-else :name="fileIconName(file)" />
               </span>
               <span class="file-name-copy">
-                <strong>{{ file.name }}</strong>
+                <button
+                  class="file-inline-rename"
+                  type="button"
+                  :aria-label="t('dash.file.renameAria', { name: file.name })"
+                  :title="t('dash.file.rename')"
+                  :disabled="readOnlyStorage"
+                  @click="startManagement(file, 'file', 'rename')"
+                >{{ file.name }}</button>
                 <small v-if="isFavorite(file)" class="favorite-label"><IconSymbol name="star" /> {{ t('dash.file.favoriteLabel') }}</small>
               </span>
             </div>
@@ -1582,11 +1740,11 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                 v-if="supportsPreview(file)"
                 class="icon-action-button preview-button"
                 type="button"
-                :aria-label="t('dash.file.view', { name: file.name })"
-                :title="t('dash.file.viewTitle')"
+                :aria-label="fileCategory(file) === 'audio' ? t('dash.file.play', { name: file.name }) : t('dash.file.view', { name: file.name })"
+                :title="fileCategory(file) === 'audio' ? t('dash.file.playTitle') : t('dash.file.viewTitle')"
                 @click="previewFile(file)"
               >
-                <IconSymbol name="eye" />
+                <IconSymbol :name="fileCategory(file) === 'audio' ? 'audio' : 'eye'" />
               </button>
               <button
                 class="icon-action-button favorite-button"
@@ -1767,7 +1925,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <h2>{{ managementMode === 'move' ? t('dash.modal.move.title') : t('dash.modal.rename.title') }}</h2>
         <label class="modal-field">
           <span>{{ t('dash.modal.field.name') }}</span>
-          <input v-model="managementName" type="text" maxlength="160" required />
+          <input
+            v-model="managementName"
+            type="text"
+            maxlength="160"
+            required
+            autofocus
+            @focus="($event.target as HTMLInputElement).select()"
+          />
         </label>
         <label v-if="managementMode === 'move'" class="modal-field">
           <span>{{ t('dash.modal.field.moveTo') }}</span>
@@ -1803,6 +1968,15 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <div class="preview-content">
           <p v-if="previewLoading" class="preview-status">{{ t('dash.preview.loading') }}</p>
           <p v-else-if="previewError" class="preview-status preview-error">{{ previewError }}</p>
+          <audio
+            v-else-if="previewContentType.startsWith('audio/')"
+            class="preview-audio"
+            controls
+            preload="metadata"
+          >
+            <source :src="previewUrl" :type="previewContentType" />
+            {{ t('dash.preview.audioUnsupported') }}
+          </audio>
           <img
             v-else-if="previewContentType.startsWith('image/')"
             class="preview-image"
