@@ -74,6 +74,15 @@ type DesktopBackup = {
   filesBackedUp: number
   updatedAt: string
 }
+type UploadProgress = {
+  totalFiles: number
+  completedFiles: number
+  totalBytes: number
+  processedBytes: number
+  currentName: string
+  currentLoaded: number
+  currentTotal: number
+}
 type ManagementTarget = {
   kind: 'file' | 'folder'
   source: string
@@ -93,6 +102,20 @@ const search = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploadMessage = ref('')
 const isUploading = ref(false)
+const uploadProgress = ref<UploadProgress | null>(null)
+const currentFilePercent = computed(() => {
+  const progress = uploadProgress.value
+  return progress?.currentTotal
+    ? Math.min(100, Math.round(progress.currentLoaded / progress.currentTotal * 100))
+    : 0
+})
+const totalUploadPercent = computed(() => {
+  const progress = uploadProgress.value
+  if (!progress) return 0
+  return progress.totalBytes
+    ? Math.min(100, Math.round((progress.processedBytes + progress.currentLoaded) / progress.totalBytes * 100))
+    : Math.round((progress.completedFiles + currentFilePercent.value / 100) / progress.totalFiles * 100)
+})
 const isDraggingFiles = ref(false)
 const showFolderModal = ref(false)
 const newFolderName = ref('')
@@ -817,6 +840,92 @@ function handleFileSelection(event: Event) {
   void uploadFiles(Array.from(input.files || []), input)
 }
 
+function startUploadProgress(selectedFiles: File[]) {
+  uploadProgress.value = {
+    totalFiles: selectedFiles.length,
+    completedFiles: 0,
+    totalBytes: selectedFiles.reduce((total, file) => total + file.size, 0),
+    processedBytes: 0,
+    currentName: '',
+    currentLoaded: 0,
+    currentTotal: 0,
+  }
+}
+
+function startCurrentFileProgress(file: File, index: number, selectedFiles: File[]) {
+  const progress = uploadProgress.value
+  if (!progress) return
+  uploadProgress.value = {
+    ...progress,
+    completedFiles: index,
+    processedBytes: selectedFiles.slice(0, index).reduce((total, item) => total + item.size, 0),
+    currentName: file.name,
+    currentLoaded: 0,
+    currentTotal: Math.max(file.size, 1),
+  }
+}
+
+function updateCurrentFileProgress(loaded: number, total: number) {
+  const progress = uploadProgress.value
+  if (!progress) return
+  uploadProgress.value = {
+    ...progress,
+    currentLoaded: Math.min(loaded, total),
+    currentTotal: Math.max(total, 1),
+  }
+}
+
+function completeCurrentFileProgress(file: File) {
+  updateCurrentFileProgress(Math.max(file.size, 1), Math.max(file.size, 1))
+}
+
+function putFileWithProgress(
+  url: string,
+  file: File,
+  controller: AbortController,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    let settled = false
+    const finish = (error?: Error) => {
+      if (settled) return
+      settled = true
+      controller.signal.removeEventListener('abort', abort)
+      if (error) reject(error)
+      else resolve()
+    }
+    const abort = () => xhr.abort()
+
+    xhr.upload.addEventListener('progress', (event) => {
+      updateCurrentFileProgress(event.loaded, Math.max(file.size, 1))
+    })
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        completeCurrentFileProgress(file)
+        finish()
+      } else {
+        finish(new Error('Upload rejected'))
+      }
+    }, { once: true })
+    xhr.addEventListener('error', () => finish(new Error('Upload failed')), { once: true })
+    xhr.addEventListener('abort', () => finish(new Error('Upload aborted')), { once: true })
+    controller.signal.addEventListener('abort', abort, { once: true })
+
+    if (controller.signal.aborted) {
+      finish(new Error('Upload aborted'))
+      return
+    }
+
+    try {
+      xhr.open('PUT', url)
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+      xhr.send(file)
+    } catch (caught) {
+      finish(caught instanceof Error ? caught : new Error('Upload failed'))
+    }
+  })
+}
+
 async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
   if (!selectedFiles.length || isUploading.value) {
     if (input) input.value = ''
@@ -829,12 +938,14 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
   }
 
   isUploading.value = true
+  startUploadProgress(selectedFiles)
   uploadMessage.value = tp('dash.upload.progress', selectedFiles.length)
   try {
     if (awsMode.value) {
       let added = 0
       const failures: string[] = []
-      for (const file of selectedFiles) {
+      for (const [index, file] of selectedFiles.entries()) {
+        startCurrentFileProgress(file, index, selectedFiles)
         let key = ''
         try {
           const result = await $fetch<{ url: string; key: string }>('/api/files/upload', {
@@ -862,14 +973,8 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
               heartbeatInFlight = false
             }
           }, 60_000)
-          let upload: Response
           try {
-            upload = await fetch(result.url, {
-              method: 'PUT',
-              headers: { 'Content-Type': file.type || 'application/octet-stream' },
-              body: file,
-              signal: controller.signal,
-            })
+            await putFileWithProgress(result.url, file, controller)
           } catch (caught) {
             if (heartbeatError) throw new Error(heartbeatError)
             throw caught
@@ -877,7 +982,6 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
             window.clearInterval(heartbeatTimer)
           }
           if (heartbeatError) throw new Error(heartbeatError)
-          if (!upload.ok) throw new Error('Upload rejected')
           await $fetch('/api/files/upload/finalize', {
             method: 'POST',
             headers: authHeaders(),
@@ -915,7 +1019,8 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
     }
 
     let added = 0
-    for (const file of selectedFiles) {
+    for (const [index, file] of selectedFiles.entries()) {
+      startCurrentFileProgress(file, index, selectedFiles)
       await saveRecord('files', {
         id: crypto.randomUUID(),
         name: file.name,
@@ -925,6 +1030,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
         mime: file.type || 'application/octet-stream',
         blob: file,
       })
+      completeCurrentFileProgress(file)
       added++
     }
     await refreshStorage()
@@ -934,6 +1040,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
   } finally {
     if (input) input.value = ''
     isUploading.value = false
+    uploadProgress.value = null
   }
 }
 
@@ -1609,6 +1716,41 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       </div>
 
       <p v-if="uploadMessage" class="upload-message">{{ uploadMessage }}</p>
+      <section
+        v-if="uploadProgress"
+        class="upload-progress-panel"
+        :aria-label="t('dash.upload.progressPanel')"
+      >
+        <div class="upload-progress-heading">
+          <div class="upload-progress-file">
+            <strong :title="uploadProgress.currentName">{{ uploadProgress.currentName }}</strong>
+            <span>{{ t('dash.upload.fileCounter', {
+              current: Math.min(uploadProgress.completedFiles + 1, uploadProgress.totalFiles),
+              total: uploadProgress.totalFiles,
+            }) }}</span>
+          </div>
+          <strong class="upload-progress-percent">{{ currentFilePercent }}%</strong>
+        </div>
+        <div
+          class="upload-progress-track"
+          role="progressbar"
+          :aria-label="t('dash.upload.currentFileProgress')"
+          :aria-valuenow="currentFilePercent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ><span :style="{ width: `${currentFilePercent}%` }" /></div>
+        <div class="upload-progress-batch-label">
+          {{ t('dash.upload.batchProgress', { percent: totalUploadPercent }) }}
+        </div>
+        <div
+          class="upload-progress-track upload-progress-track-batch"
+          role="progressbar"
+          :aria-label="t('dash.upload.batchProgressLabel')"
+          :aria-valuenow="totalUploadPercent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ><span :style="{ width: `${totalUploadPercent}%` }" /></div>
+      </section>
       <p class="drop-hint">
         <template v-if="currentCollection === 'recent'">{{ t('dash.hint.recent') }} </template>
         <template v-else-if="currentCollection === 'favorites'">{{ t('dash.hint.favorites') }} </template>
