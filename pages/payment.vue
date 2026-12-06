@@ -25,6 +25,7 @@ type Subscription = {
   status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
   paymentProvider?: 'stripe' | 'paddle' | 'mercadopago'
   currency?: 'BRL' | 'USD' | 'EUR'
+  canCancelPendingCheckout?: boolean
 }
 
 type PaymentProvider = 'stripe' | 'paddle' | 'mercadopago'
@@ -36,6 +37,7 @@ const usedBytes = ref(0)
 const loading = ref(true)
 const startingCheckout = ref(false)
 const openingPortal = ref(false)
+const cancelingPendingCheckout = ref(false)
 const error = ref('')
 const notice = ref('')
 const mercadoPagoPaymentMethod = ref<MercadoPagoPaymentMethod>(
@@ -228,6 +230,29 @@ async function startCheckout() {
   }
 }
 
+async function cancelPendingCheckoutAndSwitchToPaddle() {
+  if (!window.confirm(t('billing.pay.confirmCancelPendingCheckout'))) return
+  error.value = ''
+  cancelingPendingCheckout.value = true
+  try {
+    const result = await $fetch<{ status: 'active' | 'canceled' }>('/api/billing/mercadopago/cancel-pending', {
+      method: 'POST',
+      headers: authHeaders(),
+    })
+    await loadSubscription()
+    if (result.status === 'active') {
+      notice.value = t('billing.pay.pendingCheckoutAlreadyAuthorized')
+      return
+    }
+    setCurrency('USD')
+    notice.value = t('billing.pay.pendingCheckoutCancelled')
+  } catch (caught) {
+    handleRequestError(caught, t('billing.pay.errCancelPendingCheckout'))
+  } finally {
+    cancelingPendingCheckout.value = false
+  }
+}
+
 async function openBillingPortal() {
   error.value = ''
   openingPortal.value = true
@@ -312,6 +337,17 @@ async function refreshPaymentStatus() {
           class="payment-provider-picker"
         >
           <legend>{{ t('billing.pay.legend') }}</legend>
+          <div v-if="subscription?.canCancelPendingCheckout" class="payment-pending-checkout">
+            <p class="payment-security-note">{{ t('billing.pay.pendingCheckoutNote') }}</p>
+            <button
+              class="button button-plan"
+              type="button"
+              :disabled="cancelingPendingCheckout"
+              @click="cancelPendingCheckoutAndSwitchToPaddle"
+            >
+              {{ cancelingPendingCheckout ? t('billing.pay.cancellingPendingCheckout') : t('billing.pay.cancelPendingCheckout') }}
+            </button>
+          </div>
           <div class="currency-switch payment-interval-switch" role="group" :aria-label="t('billing.interval.group')">
             <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'month' }" :aria-pressed="effectiveInterval === 'month'" @click="chooseInterval('month')">{{ t('billing.interval.month') }}</button>
             <button type="button" class="currency-switch-option" :class="{ 'is-active': effectiveInterval === 'year' }" :aria-pressed="effectiveInterval === 'year'" @click="chooseInterval('year')">{{ t('billing.interval.yearPromo') }}</button>

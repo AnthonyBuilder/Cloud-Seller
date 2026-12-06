@@ -58,6 +58,10 @@ export default defineEventHandler(async (event) => {
       // Moeda gravada no checkout; assinaturas antigas: Mercado Pago = BRL, Stripe = USD.
       currency: record.currency || (record.paymentProvider === 'mercadopago' ? 'BRL' : 'USD'),
       trialEndsAt: record.trialEndsAt,
+      canCancelPendingCheckout: getSubscriptionStatus(record) === 'incomplete'
+        && record.paymentProvider === 'mercadopago'
+        && record.mercadoPagoPaymentMethod !== 'pix'
+        && Boolean(record.mercadoPagoPreapprovalId),
     },
     usedBytes: usage.usedBytes,
     trashBytes: usage.trashBytes,
