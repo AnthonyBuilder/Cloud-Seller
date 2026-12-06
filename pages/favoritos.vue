@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 import { getFileCategory, type FileCategory } from '~/utils/file-types'
+import { formatSize as formatByteSize } from '~/utils/format-size'
 
 type CloudFile = {
   id: string
@@ -56,10 +57,7 @@ function fileCategory(file: CloudFile): FileCategory {
 }
 
 function formatSize(bytes: number) {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+  return formatByteSize(bytes, 'pt-BR')
 }
 
 function formatDate(modified: number) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
+import { formatSize as formatByteSize } from '~/utils/format-size'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 const { t, tp, locale } = useT()
@@ -39,12 +40,7 @@ function handleError(caught: unknown, fallback: string) {
 }
 
 function formatSize(bytes: number) {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1000)), units.length - 1)
-  const digits = index === 0 ? 0 : 1
-  const value = new Intl.NumberFormat(locale.value, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(bytes / 1000 ** index)
-  return `${value} ${units[index]}`
+  return formatByteSize(bytes, locale.value)
 }
 
 function formatDate(value: string) {

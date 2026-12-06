@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getStoredSessionValue, isJwtExpired } from '~/utils/session'
+import { formatSize as formatByteSize } from '~/utils/format-size'
 
 const { t, locale } = useT()
 
@@ -70,10 +71,7 @@ const storagePercent = computed(() => {
 let homeObserver: IntersectionObserver | null = null
 
 function formatSize(bytes: number) {
-  if (!bytes) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  return `${(bytes / 1024 ** unit).toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`
+  return formatByteSize(bytes, locale.value)
 }
 
 function planStatusLabel(status?: ClientSubscription['status']) {

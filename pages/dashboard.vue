@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
+import { formatSize as formatByteSize } from '~/utils/format-size'
 import type { ShareDuration } from '~/utils/file-sharing'
 import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
 import { clearStoredSession, isUnauthorizedError, isJwtExpired } from '~/utils/session'
@@ -448,6 +449,10 @@ const storagePercent = computed(() => {
   const quota = summary?.subscription?.quotaBytes || 0
   return summary && quota ? Math.min(100, (summary.usedBytes / quota) * 100) : 0
 })
+const formattedStoragePercent = computed(() => new Intl.NumberFormat(locale.value, {
+  minimumFractionDigits: storagePercent.value > 0 && storagePercent.value < 1 ? 1 : 0,
+  maximumFractionDigits: 1,
+}).format(storagePercent.value))
 const availableBytes = computed(() => {
   const summary = storageSummary.value
   return summary?.subscription ? Math.max(0, summary.subscription.quotaBytes - summary.usedBytes) : null
@@ -1383,12 +1388,7 @@ async function saveManagement() {
 }
 
 function formatSize(bytes: number) {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  const digits = index === 0 ? 0 : 1
-  const value = new Intl.NumberFormat(locale.value, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(bytes / 1024 ** index)
-  return `${value} ${units[index]}`
+  return formatByteSize(bytes, locale.value)
 }
 
 function formatDate(timestamp: number) {
@@ -1559,13 +1559,13 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               <span class="storage-insights-eyebrow">{{ t('dash.insights.eyebrow') }}</span>
               <h2>{{ t('dash.insights.title') }}</h2>
             </div>
-            <strong>{{ Math.round(storagePercent) }}%</strong>
+            <strong>{{ formattedStoragePercent }}%</strong>
           </div>
           <div
             class="storage-insights-bar"
             role="progressbar"
             :aria-label="t('dash.insights.title')"
-            :aria-valuenow="Math.round(storagePercent)"
+            :aria-valuenow="Math.round(storagePercent * 10) / 10"
             aria-valuemin="0"
             aria-valuemax="100"
           ><span :style="{ width: `${storagePercent}%` }" /></div>

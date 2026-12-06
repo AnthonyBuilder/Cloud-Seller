@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { isShareableFileKey, isShareDuration } from '../utils/file-sharing.ts'
+import { formatSize } from '../utils/format-size.ts'
 import { addLargestFile } from '../utils/largest-files.ts'
+
+assert.equal(formatSize(0, 'en-US'), '0 B')
+assert.equal(formatSize(158_700_000, 'en-US'), '158.7 MB')
+assert.equal(formatSize(100_000_000_000, 'en-US'), '100.0 GB')
+assert.equal(formatSize(99_841_300_000, 'en-US'), '99.8 GB')
+assert.equal(formatSize(99_841_300_000, 'pt-BR'), '99,8 GB')
 
 const prefix = 'users/user-1/'
 assert.equal(isShareableFileKey(`${prefix}Fotos/a.jpg`, prefix), true)
