@@ -1,7 +1,7 @@
 import type { Currency } from './plan-catalog'
 import { EUROPE_COUNTRIES, type Locale } from './locale.ts'
 
-export type PaymentProviderName = 'stripe' | 'mercadopago'
+export type PaymentProviderName = 'stripe' | 'paddle' | 'mercadopago'
 
 export function isCurrency(value: unknown): value is Currency {
   return value === 'BRL' || value === 'USD' || value === 'EUR'
@@ -30,10 +30,10 @@ export function currencyForCountry(
 }
 
 export function providerForCurrency(currency: Currency): PaymentProviderName {
-  return currency === 'BRL' ? 'mercadopago' : 'stripe'
+  return currency === 'BRL' ? 'mercadopago' : 'paddle'
 }
 
-// Só para assinaturas antigas sem moeda gravada (Stripe sempre foi USD até a chegada do EUR).
+// Fallback de moeda para assinaturas antigas sem moeda gravada.
 export function currencyForProvider(provider: PaymentProviderName): Currency {
   return provider === 'mercadopago' ? 'BRL' : 'USD'
 }

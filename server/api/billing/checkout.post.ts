@@ -1,10 +1,11 @@
 import Stripe from 'stripe'
 import { enabledCurrencies, isCurrency, providerForCurrency } from '../../../utils/currency'
-import { isLocale, stripeLocaleFor } from '../../../utils/locale'
+import { isLocale } from '../../../utils/locale'
 import { getPlanPriceCents, isBillingInterval } from '../../../utils/plan-catalog'
 import { createMercadoPagoPixPreference, createMercadoPagoPreapproval } from '../../utils/mercadopago'
+import { getPaddlePriceId, paddleApiRequest } from '../../utils/paddle'
 import type { PaymentProvider } from '../../utils/subscriptions'
-import { saveMercadoPagoCheckout, saveMercadoPagoPixCheckout, saveStripeCheckoutSession } from '../../utils/subscriptions'
+import { saveMercadoPagoCheckout, saveMercadoPagoPixCheckout, savePaddleCheckout } from '../../utils/subscriptions'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -15,8 +16,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: 'Choose a valid storage plan' })
   }
 
-  // A moeda define o meio de pagamento: BRL -> Mercado Pago; USD/EUR -> Stripe.
-  // Clientes antigos que ainda enviam apenas "provider" continuam funcionando (mercadopago=BRL, stripe=USD).
+  // BRL usa Mercado Pago; novos checkouts USD/EUR usam Paddle. Stripe continua para sessões antigas abertas.
   const config = useRuntimeConfig()
   const allowedCurrencies = enabledCurrencies(String(config.public.enableEur) !== 'false')
   const requestedCurrency = body.currency
@@ -32,17 +32,46 @@ export default defineEventHandler(async (event) => {
   }
   const priceCents = getPlanPriceCents(plan, currency, interval)
   const existing = await getSubscription(user.sub)
+  if (
+    existing?.paymentProvider === 'stripe'
+    && existing.status === 'incomplete'
+    && existing.stripeCheckoutSessionId
+  ) {
+    const stripe = new Stripe(getStripeSecretKey())
+    const pendingSession = await stripe.checkout.sessions.retrieve(existing.stripeCheckoutSessionId)
+    if (pendingSession.status === 'open') {
+      if (existing.planId !== plan.id) {
+        throw createError({ statusCode: 409, message: 'Continue the selected plan before choosing another one' })
+      }
+      if (
+        pendingSession.url
+        && (existing.currency || 'USD') === currency
+        && existing.planId === plan.id
+        && (existing.billingInterval || 'month') === interval
+      ) {
+        return { url: pendingSession.url }
+      }
+      await stripe.checkout.sessions.expire(existing.stripeCheckoutSessionId)
+    }
+    if (pendingSession.status === 'complete') {
+      throw createError({ statusCode: 409, message: 'Your payment is being confirmed; refresh the subscription status before trying again' })
+    }
+  }
   if (existing && getSubscriptionStatus(existing) === 'active') {
     throw createError({ statusCode: 409, message: 'This account already has an active paid plan' })
   }
   if (existing && getSubscriptionStatus(existing) === 'past_due') {
     throw createError({ statusCode: 409, message: 'Resolve the existing subscription before starting another checkout' })
   }
+  if (existing && getSubscriptionStatus(existing) === 'paused') {
+    throw createError({ statusCode: 409, message: 'Resume the paused subscription through its billing portal before starting another checkout' })
+  }
   if (
     existing
     && getSubscriptionStatus(existing) === 'incomplete'
     && existing.paymentProvider
     && existing.paymentProvider !== provider
+    && !(existing.paymentProvider === 'stripe' && existing.stripeCheckoutSessionId)
   ) {
     throw createError({ statusCode: 409, message: 'Continue the payment with the provider selected for this pending checkout' })
   }
@@ -162,70 +191,71 @@ export default defineEventHandler(async (event) => {
     return { url: preapproval.init_point }
   }
 
-  const secretKey = getStripeSecretKey()
-  const stripe = new Stripe(secretKey)
-  if (
-    existing?.paymentProvider === 'stripe'
-    && existing.status === 'incomplete'
-    && existing.stripeCheckoutSessionId
-    && (existing.billingInterval || 'month') === interval
-    && (existing.currency || 'USD') === currency
-  ) {
-    const pendingSession = await stripe.checkout.sessions.retrieve(existing.stripeCheckoutSessionId)
-    if (pendingSession.status === 'open' && pendingSession.url) {
-      return { url: pendingSession.url }
-    }
-    if (pendingSession.status === 'complete') {
-      throw createError({ statusCode: 409, message: 'Your payment is being confirmed; refresh the subscription status before trying again' })
-    }
+  if (provider !== 'paddle') {
+    throw createError({ statusCode: 500, message: 'Unsupported payment provider for this currency' })
   }
+
+  const payerEmail = user.email?.trim()
+  if (!payerEmail) {
+    throw createError({ statusCode: 422, message: 'An account email is required for Paddle subscriptions' })
+  }
+  if (currency === 'BRL') {
+    throw createError({ statusCode: 500, message: 'Unsupported payment provider for this currency' })
+  }
+  const priceId = getPaddlePriceId(plan.id, currency, interval)
 
   await updateSubscriptionBilling(user.sub, {
     status: 'incomplete',
     planId: plan.id,
-    paymentProvider: 'stripe',
-    stripeCustomerId: existing?.stripeCustomerId,
+    paymentProvider: 'paddle',
     billingInterval: interval,
     currency,
   })
-  // IVA/VAT: com STRIPE_AUTOMATIC_TAX=true (e o Stripe Tax configurado), o imposto é calculado no checkout.
-  // Em EUR, coletamos o endereço de cobrança (necessário para o cálculo) e o número de IVA de empresas.
-  const automaticTax = process.env.STRIPE_AUTOMATIC_TAX === 'true'
-  const session = await stripe.checkout.sessions.create({
-    mode: 'subscription',
-    locale: stripeLocaleFor(uiLocale),
-    ...(automaticTax ? { automatic_tax: { enabled: true } } : {}),
-    ...(currency === 'EUR' || automaticTax ? { billing_address_collection: 'required' as const } : {}),
-    ...(currency === 'EUR' ? { tax_id_collection: { enabled: true } } : {}),
-    // Com cliente já existente, o Stripe exige permissão para atualizar nome/endereço (IVA e coleta de tax id).
-    ...(existing?.stripeCustomerId && (currency === 'EUR' || automaticTax)
-      ? { customer_update: { name: 'auto' as const, address: 'auto' as const } }
-      : {}),
-    client_reference_id: user.sub,
-    ...(existing?.stripeCustomerId
-      ? { customer: existing.stripeCustomerId }
-      : { customer_email: user.email || undefined }),
-    line_items: [{
-      quantity: 1,
-      price_data: {
-        currency: currency.toLowerCase(),
-        unit_amount: priceCents,
-        recurring: { interval },
-        product_data: {
-          name: `Nuvora ${plan.name}${interval === 'year' ? (uiLocale === 'pt-BR' ? ' (anual)' : ' (annual)') : ''}`,
-          description: `${plan.storage} of private cloud storage`,
-        },
-      },
-    }],
-    metadata: { userId: user.sub, planId: plan.id, interval },
-    subscription_data: { metadata: { userId: user.sub, planId: plan.id, interval } },
-    success_url: `${appUrl}/payment?checkout=success&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
-    cancel_url: `${appUrl}/payment?checkout=cancelled&plan=${encodeURIComponent(plan.id)}&interval=${interval}`,
+
+  let customerId = existing?.paymentProvider === 'paddle' ? existing.paddleCustomerId : undefined
+  if (!customerId) {
+    const customer = await paddleApiRequest<{ data?: { id?: string } }>('/customers', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payerEmail,
+        locale: uiLocale,
+        custom_data: { userId: user.sub },
+      }),
+    })
+    customerId = customer.data?.id
+    if (!customerId) {
+      throw createError({ statusCode: 502, message: 'Paddle did not return a customer ID' })
+    }
+    await updateSubscriptionBilling(user.sub, {
+      status: 'incomplete',
+      planId: plan.id,
+      paymentProvider: 'paddle',
+      paddleCustomerId: customerId,
+      billingInterval: interval,
+      currency,
+    })
+  }
+
+  const transaction = await paddleApiRequest<{
+    data?: { id?: string; checkout?: { url?: string | null } }
+  }>('/transactions', {
+    method: 'POST',
+    body: JSON.stringify({
+      customer_id: customerId,
+      items: [{ price_id: priceId, quantity: 1 }],
+      collection_mode: 'automatic',
+      enable_checkout: true,
+      custom_data: { userId: user.sub, planId: plan.id, interval, currency },
+    }),
+
   })
 
-  if (!session.url) {
-    throw createError({ statusCode: 500, message: 'Stripe did not return a checkout URL' })
+  const transactionId = transaction.data?.id
+  const checkoutUrl = transaction.data?.checkout?.url
+  if (!transactionId || !checkoutUrl) {
+    throw createError({ statusCode: 502, message: 'Paddle did not return a transaction checkout URL' })
   }
-  await saveStripeCheckoutSession(user.sub, session.id)
-  return { url: session.url }
+
+  await savePaddleCheckout(user.sub, customerId, transactionId)
+  return { url: checkoutUrl }
 })

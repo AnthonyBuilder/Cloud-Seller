@@ -40,7 +40,7 @@ type StorageSummary = {
     name: string
     storage: string
     quotaBytes: number
-    status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+    status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
     trialEndsAt?: number
   } | null
   usedBytes: number

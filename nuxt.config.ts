@@ -34,6 +34,9 @@ export default defineNuxtConfig({
     dynamodbRegion: process.env.DYNAMODB_REGION || process.env.AWS_REGION || process.env.S3_REGION || 'us-east-2',
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+    paddleApiKey: process.env.PADDLE_API_KEY || '',
+    paddleWebhookSecret: process.env.PADDLE_WEBHOOK_SECRET || '',
+    paddleEnvironment: process.env.PADDLE_ENVIRONMENT || 'sandbox',
     mercadoPagoAccessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || '',
     mercadoPagoWebhookSecret: process.env.MERCADOPAGO_WEBHOOK_SECRET || '',
     public: {
@@ -52,8 +55,8 @@ export default defineNuxtConfig({
       // Base dos downloads do app de backup (GitHub Releases).
       desktopDownloadBase: process.env.NUXT_PUBLIC_DESKTOP_DOWNLOAD_BASE || 'https://github.com/AnthonyBuilder/Cloud-Seller/releases/latest/download',
       desktopReleasesUrl: process.env.NUXT_PUBLIC_DESKTOP_RELEASES_URL || 'https://github.com/AnthonyBuilder/Cloud-Seller/releases/latest',
-      // EUR vem ligado; use NUXT_PUBLIC_ENABLE_EUR=false para desligar.
-      enableEur: process.env.NUXT_PUBLIC_ENABLE_EUR !== 'false',
+      // EUR exige configuração fiscal e só é habilitado explicitamente.
+      enableEur: process.env.NUXT_PUBLIC_ENABLE_EUR === 'true',
       desktopRedirectUri: process.env.NUXT_PUBLIC_DESKTOP_REDIRECT_URI || 'http://localhost:53682/callback',
     },
   },

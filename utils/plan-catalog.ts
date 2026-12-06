@@ -7,7 +7,7 @@
 //   para um provedor sem taxa de saída (Cloudflare R2 ou Backblaze B2) e de medir o uso real.
 //   Em S3 Standard esses preços dão prejuízo.
 //
-// Moedas: BRL (Mercado Pago), USD e EUR (Stripe). EUR fica desligada até configurar IVA
+// Moedas: BRL (Mercado Pago), USD e EUR (Paddle). EUR fica desligada até configurar IVA
 // (NUXT_PUBLIC_ENABLE_EUR=true). Os preços de cada moeda são tabelas fixas, nunca conversão ao vivo.
 // Revise as premissas a cada trimestre ou quando o dólar variar mais de 8%.
 
@@ -16,8 +16,8 @@ export type PriceBookName = 'seguro' | 'competitivo'
 export type PlanId = 'essencial' | 'pro' | 'familia'
 export type BillingInterval = 'month' | 'year'
 
-// Plano anual = 10 mensalidades (2 meses grátis).
-export const ANNUAL_MONTHS_CHARGED = 10
+// Plano anual = 11 mensalidades (1 mês grátis).
+export const ANNUAL_MONTHS_CHARGED = 11
 
 export function isBillingInterval(value: unknown): value is BillingInterval {
   return value === 'month' || value === 'year'
@@ -33,13 +33,13 @@ const BASE_PLANS = [
 
 export const PRICE_BOOKS: Record<PriceBookName, Record<PlanId, PriceCents>> = {
   seguro: {
-    essencial: { BRL: 1490, USD: 399, EUR: 369 },
-    pro: { BRL: 5990, USD: 1299, EUR: 1199 },
-    familia: { BRL: 10990, USD: 2299, EUR: 2099 },
+    essencial: { BRL: 2190, USD: 399, EUR: 369 },
+    pro: { BRL: 7990, USD: 1299, EUR: 1199 },
+    familia: { BRL: 11990, USD: 2299, EUR: 2099 },
   },
   competitivo: {
-    essencial: { BRL: 990, USD: 299, EUR: 299 },
-    pro: { BRL: 3490, USD: 899, EUR: 849 },
+    essencial: { BRL: 1090, USD: 299, EUR: 299 },
+    pro: { BRL: 3690, USD: 899, EUR: 849 },
     familia: { BRL: 6490, USD: 1599, EUR: 1499 },
   },
 }
@@ -54,7 +54,7 @@ export function buildPlanCatalog(book: PriceBookName = 'seguro') {
     return {
       ...base,
       priceBrlCents: prices.BRL,
-      priceCents: prices.USD, // USD, mantido por compatibilidade com o checkout do Stripe
+      priceCents: prices.USD, // USD, mantido por compatibilidade com chamadas existentes
       priceEurCents: prices.EUR,
       priceBrl: prices.BRL / 100,
       priceUsd: prices.USD / 100,

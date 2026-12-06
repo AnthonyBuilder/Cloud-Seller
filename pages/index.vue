@@ -41,7 +41,7 @@ type ClientSubscription = {
   name: string
   storage: string
   quotaBytes: number
-  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
 }
 
 type ClientSummary = {
@@ -67,6 +67,7 @@ const storagePercent = computed(() => {
   const quota = clientSummary.value?.subscription?.quotaBytes || 0
   return quota ? Math.min(100, (clientSummary.value?.usedBytes || 0) / quota * 100) : 0
 })
+let homeObserver: IntersectionObserver | null = null
 
 function formatSize(bytes: number) {
   if (!bytes) return '0 B'
@@ -80,14 +81,37 @@ function planStatusLabel(status?: ClientSubscription['status']) {
   if (status === 'trial') return 'Período de teste'
   if (status === 'expired') return 'Plano expirado'
   if (status === 'past_due') return 'Pagamento pendente'
+  if (status === 'paused') return 'Assinatura pausada'
   if (status === 'canceled') return 'Assinatura cancelada'
   return 'Plano não ativo'
+}
+
+function setupHomeReveal() {
+  const revealTargets = document.querySelectorAll<HTMLElement>(
+    '.home-page .benefits, .home-page .steps-section, .home-page .plans-section, .home-page .closing, .home-page .client-home-heading, .home-page .client-home-overview, .home-page .client-home-storage, .home-page .client-home-options',
+  )
+  if (revealTargets.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    document.querySelector('.home-page')?.classList.add('home-motion-ready')
+    homeObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add('is-visible')
+        homeObserver?.unobserve(entry.target)
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' })
+    revealTargets.forEach((target) => {
+      target.classList.add('home-reveal')
+      homeObserver?.observe(target)
+    })
+  }
 }
 
 onMounted(async () => {
   const idToken = getStoredSessionValue('cloud-seller-id-token')
   const stored = getStoredSessionValue('cloud-seller-session')
   loggedIn.value = Boolean(idToken && stored && !isJwtExpired(idToken))
+  if (loggedIn.value) await nextTick()
+  setupHomeReveal()
   if (!loggedIn.value) return
 
   try {
@@ -107,6 +131,10 @@ onMounted(async () => {
   if (summary.status === 'fulfilled') clientSummary.value = summary.value
   if (backups.status === 'fulfilled') backupDevices.value = backups.value.devices
   clientLoading.value = false
+})
+
+onBeforeUnmount(() => {
+  homeObserver?.disconnect()
 })
 </script>
 

@@ -5,7 +5,7 @@ TypeScript e Nuxt. O Nuxt gera a aplicação para implantação na Vercel.
 
 ## Requisitos
 
-- Node.js 20 ou superior
+- Node.js 22.6 ou superior (recomendado: Node.js 22 LTS)
 - npm
 
 ## Desenvolvimento
@@ -25,18 +25,37 @@ Abra o endereço mostrado pelo Nuxt no terminal.
 4. Configure as variáveis de ambiente necessárias no projeto Vercel antes de habilitar
    integrações.
 
-### Cobrança Stripe
+### Cobrança Paddle (novas assinaturas em USD/EUR)
 
-Defina `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `NUXT_PUBLIC_APP_URL`.
-Em desenvolvimento, coloque as chaves no `.env` da raiz e reinicie o servidor
-(`npm run dev`). `STRIPE_SECRET_KEY` deve começar com `sk_test_` ou `sk_live_`;
-`pk_test_` e `pk_live_` são chaves publicáveis e não iniciam o Checkout.
-Para produção, configure uma chave `sk_live_` e o segredo `whsec_` do endpoint
-criado no modo live apenas nas variáveis privadas do ambiente de produção da Vercel.
-No Stripe Dashboard, registre o endpoint `https://SEU-DOMINIO/api/billing/webhook`
-e ative os eventos `checkout.session.completed`, `customer.subscription.updated`
-e `customer.subscription.deleted`. O projeto cria os preços recorrentes em USD
-diretamente no Checkout, sem armazenar números de cartão no servidor.
+Novos checkouts internacionais são criados pela API do Paddle; o navegador é redirecionado
+para o checkout hospedado. Em desenvolvimento, use as credenciais de sandbox no `.env`.
+Configure `PADDLE_ENVIRONMENT=sandbox`, `PADDLE_API_KEY` e `PADDLE_WEBHOOK_SECRET`.
+Em produção, mude o ambiente para `production` e use somente credenciais live nas variáveis
+privadas da Vercel. Nunca coloque chaves Paddle no navegador ou no Git.
+
+No catálogo do Paddle, crie preços recorrentes para os três planos, em USD e EUR, nos ciclos
+mensal e anual. O valor anual deve ser 11 mensalidades (1 mês grátis), conforme
+`utils/plan-catalog.ts`. Defina os 12 IDs `PADDLE_PRICE_<PLANO>_<MOEDA>_<CICLO>` listados em
+`.env.example`. Configure e aprove o domínio de checkout e a página de pagamento padrão da
+conta Paddle antes de testar os redirecionamentos. Defina o retorno de sucesso para
+`https://SEU-DOMINIO/payment?checkout=success&provider=paddle`.
+
+Crie uma notification destination apontando para
+`https://SEU-DOMINIO/api/billing/paddle/webhook` e marque `subscription.created`,
+`subscription.updated`, `subscription.activated`, `subscription.canceled`,
+`subscription.past_due`, `subscription.paused`, `subscription.resumed` e
+`subscription.trialing`. Copie o segredo gerado para `PADDLE_WEBHOOK_SECRET`. O endpoint
+valida `Paddle-Signature`, rejeita eventos antigos e ignora atualizações fora de ordem.
+O portal Paddle gerencia métodos de pagamento, faturas, cancelamento e retomada de planos.
+
+### Stripe (somente assinaturas existentes)
+
+O Stripe permanece configurado para processar os webhooks e abrir o portal de clientes
+que já tinham assinatura ou checkout pendente antes da migração. Não é usado para iniciar
+novas assinaturas em USD/EUR. Preserve `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` enquanto
+houver assinaturas Stripe ativas; registre o endpoint
+`https://SEU-DOMINIO/api/billing/webhook` com `checkout.session.completed`,
+`customer.subscription.updated` e `customer.subscription.deleted`.
 
 ### Cobrança Mercado Pago (reais)
 
@@ -65,13 +84,13 @@ Os planos ficam em `utils/plan-catalog.ts`, fonte única para cobrança e págin
 um preço, altere apenas esse arquivo. Os valores são tabelas fixas por moeda (centavos), nunca
 conversão de câmbio ao vivo.
 
-**Ciclos:** mensal e anual (anual = 10 mensalidades, 2 meses grátis). O ciclo contratado fica gravado na assinatura
-(`billingInterval`). No Stripe o plano anual usa `interval: year`; no Mercado Pago, cobrança a cada 12 meses
-(teste antes de divulgar; veja `docs/OPERACAO.md`).
+**Ciclos:** mensal e anual (anual = 11 mensalidades, 1 mês grátis). O ciclo contratado fica gravado na assinatura
+(`billingInterval`). O Paddle usa preços recorrentes mensais ou anuais do catálogo; no Mercado Pago, a cobrança
+anual é a cada 12 meses (teste antes de divulgar; veja `docs/OPERACAO.md`).
 
 **Moeda automática:** a moeda segue o país do visitante (header `x-vercel-ip-country` da Vercel):
-Brasil → BRL (Mercado Pago, site em pt-BR); Europa (UE, EEE, Reino Unido, Suíça…) → EUR (Stripe, site em inglês europeu); demais países → USD (Stripe, inglês EUA). O país vem do header `x-vercel-ip-country`; o visitante pode trocar idioma e moeda manualmente (cookies `cs_locale` e `cs_currency`). Textos em `locales/`
-(Stripe). Sem país, o idioma `pt-BR` do navegador usa BRL. O visitante pode trocar a moeda no seletor
+Brasil → BRL (Mercado Pago, site em pt-BR); Europa (UE, EEE, Reino Unido, Suíça…) → EUR (Paddle, site em inglês europeu); demais países → USD (Paddle, inglês EUA). O visitante pode trocar idioma e moeda manualmente (cookies `cs_locale` e `cs_currency`). Textos em `locales/`
+(Paddle e Mercado Pago). Sem país, o idioma `pt-BR` do navegador usa BRL. O visitante pode trocar a moeda no seletor
 (gravada no cookie `cs_currency`). A moeda define o meio de pagamento no checkout. Para testar
 localmente, envie o header, por exemplo `curl -H "x-vercel-ip-country: US" http://localhost:3000`.
 
@@ -79,16 +98,17 @@ localmente, envie o header, por exemplo `curl -H "x-vercel-ip-country: US" http:
 
 | Plano     | Espaço | `seguro` (padrão) BRL / USD | `competitivo` BRL / USD / EUR |
 |-----------|--------|-----------------------------|-------------------------------|
-| Essencial | 100 GB | R$ 14,90 / US$ 3,99         | R$ 9,90 / US$ 2,99 / € 2,99   |
-| Pro       | 500 GB | R$ 59,90 / US$ 12,99        | R$ 34,90 / US$ 8,99 / € 8,49  |
-| Família   | 1 TB   | R$ 109,90 / US$ 22,99       | R$ 64,90 / US$ 15,99 / € 14,99 |
+| Essencial | 100 GB | R$ 21,90 / US$ 3,99         | R$ 10,90 / US$ 2,99 / € 2,99   |
+| Pro       | 500 GB | R$ 79,90 / US$ 12,99        | R$ 36,90 / US$ 8,99 / € 8,49  |
+| Família   | 1 TB   | R$ 119,90 / US$ 22,99       | R$ 64,90 / US$ 15,99 / € 14,99 |
 
-- `seguro`: preços para o storage atual em S3 Standard, que cobra pelo download. Mesmo assim a margem
-  só fecha com pouco download; meça o uso real.
+- `seguro`: preços para o storage atual em S3 Standard, que cobra pelo download. A margem depende do uso
+  e do tráfego reais; valide as premissas do `margin-check` com métricas de produção antes de alterar o livro.
 - `competitivo`: preços próximos do Google One e do iCloud. **Só ative depois de migrar o storage** para
   Backblaze B2 ou Cloudflare R2 (`S3_ENDPOINT` já é suportado). Em S3 Standard esses preços dão prejuízo.
-- EUR fica desligada até configurar IVA (Stripe Tax/OSS). Os valores em EUR já incluem IVA.
-- Assinantes antigos mantêm o valor contratado: o preço é fixado no Stripe/Mercado Pago na assinatura.
+- EUR fica desligada até configurar IVA/VAT no Paddle e validar a margem de todos os ciclos com `NUXT_PUBLIC_ENABLE_EUR=true npm run margin-check`.
+  Com as premissas atuais, o anual Pro em EUR ainda fica abaixo do mínimo; ajuste o preço antes de habilitar.
+- Assinantes antigos mantêm o valor contratado: o preço é fixado no Stripe, Mercado Pago ou Paddle na assinatura.
 
 Verificações antes de mudar preços ou storage:
 

@@ -51,10 +51,11 @@ export default defineEventHandler(async (event) => {
       priceUsd: plan.priceUsd,
       priceBrl: plan.priceBrl,
       priceEur: plan.priceEur,
-      paymentProvider: record.paymentProvider || (record.stripeSubscriptionId ? 'stripe' : undefined),
+      paymentProvider: record.paymentProvider
+        || (record.paddleSubscriptionId ? 'paddle' : record.stripeSubscriptionId ? 'stripe' : undefined),
       status: getSubscriptionStatus(record),
       billingInterval: record.billingInterval || 'month',
-      // Moeda da cobrança: gravada no checkout; assinaturas antigas: Mercado Pago = BRL, Stripe = USD.
+      // Moeda gravada no checkout; assinaturas antigas: Mercado Pago = BRL, Stripe = USD.
       currency: record.currency || (record.paymentProvider === 'mercadopago' ? 'BRL' : 'USD'),
       trialEndsAt: record.trialEndsAt,
     },

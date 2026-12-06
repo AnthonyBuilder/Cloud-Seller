@@ -22,12 +22,12 @@ type Plan = {
 type Subscription = {
   billingInterval?: 'month' | 'year'
   planId: string
-  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
-  paymentProvider?: 'stripe' | 'mercadopago'
+  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
+  paymentProvider?: 'stripe' | 'paddle' | 'mercadopago'
   currency?: 'BRL' | 'USD' | 'EUR'
 }
 
-type PaymentProvider = 'stripe' | 'mercadopago'
+type PaymentProvider = 'stripe' | 'paddle' | 'mercadopago'
 type MercadoPagoPaymentMethod = 'preapproval' | 'pix'
 
 const plans = ref<Plan[]>([])
@@ -44,7 +44,7 @@ const mercadoPagoPaymentMethod = ref<MercadoPagoPaymentMethod>(
 
 const requestedPlanId = computed(() => typeof route.query.plan === 'string' ? route.query.plan : '')
 const selectedPlan = computed(() => {
-  const existingPlanHasPriority = subscription.value?.status === 'active' || subscription.value?.status === 'past_due'
+  const existingPlanHasPriority = ['active', 'past_due', 'paused'].includes(subscription.value?.status || '')
   const planId = existingPlanHasPriority
     ? subscription.value?.planId || ''
     : requestedPlanId.value || subscription.value?.planId || ''
@@ -57,12 +57,24 @@ const providerLocked = computed(() =>
 )
 const { currency, setCurrency, available: availableCurrencies } = useCurrency()
 const providerOf = providerForCurrency
+function providerForOption(option: 'BRL' | 'USD' | 'EUR'): PaymentProvider {
+  const current = subscription.value
+  if (
+    current
+    && current.paymentProvider === 'stripe'
+    && ['active', 'incomplete', 'past_due'].includes(current.status)
+    && (current.currency || 'USD') === option
+  ) {
+    return 'stripe'
+  }
+  return providerOf(option)
+}
 
 // Com assinatura ativa, atrasada ou pagamento pendente, a moeda segue o provedor já escolhido.
 const lockedProvider = computed<PaymentProvider | null>(() => {
   const current = subscription.value
   if (!current?.paymentProvider) return null
-  return ['active', 'incomplete', 'past_due'].includes(current.status) ? current.paymentProvider : null
+  return ['active', 'incomplete', 'past_due', 'paused'].includes(current.status) ? current.paymentProvider : null
 })
 // Moeda real da assinatura (gravada no checkout); assinaturas antigas: moeda do provedor.
 const effectiveCurrency = computed<'BRL' | 'USD' | 'EUR'>(() =>
@@ -70,13 +82,13 @@ const effectiveCurrency = computed<'BRL' | 'USD' | 'EUR'>(() =>
     ? subscription.value?.currency || currencyForProvider(lockedProvider.value)
     : currency.value,
 )
-const selectedProvider = computed<PaymentProvider>(() => providerForCurrency(effectiveCurrency.value))
+const selectedProvider = computed<PaymentProvider>(() => providerForOption(effectiveCurrency.value))
 
 const { interval, setInterval: setBillingInterval } = useBillingInterval()
 // Link de retorno (?interval=) vale mais que o cookie; com assinatura ativa/atrasada vale o ciclo contratado.
 const effectiveInterval = computed<'month' | 'year'>(() => {
   const current = subscription.value
-  if (current && (current.status === 'active' || current.status === 'past_due') && current.billingInterval) {
+  if (current && ['active', 'past_due', 'paused'].includes(current.status) && current.billingInterval) {
     return current.billingInterval
   }
   return isBillingInterval(route.query.interval) ? route.query.interval : interval.value
@@ -93,7 +105,8 @@ function planName(plan: { id: string; name: string }) {
 }
 
 function providerName(provider: PaymentProvider) {
-  return provider === 'mercadopago' ? 'Mercado Pago' : 'Stripe'
+  if (provider === 'mercadopago') return 'Mercado Pago'
+  return provider === 'paddle' ? 'Paddle' : 'Stripe'
 }
 
 const selectedPrice = computed(() =>
@@ -140,7 +153,8 @@ onMounted(async () => {
   }
 
   const returnedFromMercadoPago = route.query.provider === 'mercadopago'
-  if (route.query.checkout === 'success' || returnedFromMercadoPago) {
+  const returnedFromPaddle = route.query.provider === 'paddle'
+  if (route.query.checkout === 'success' || returnedFromMercadoPago || returnedFromPaddle) {
     notice.value = t('billing.pay.received')
   } else if (route.query.checkout === 'cancelled') {
     notice.value = t('billing.pay.cancelled')
@@ -148,7 +162,7 @@ onMounted(async () => {
 
   try {
     await loadSubscription()
-    if (route.query.checkout === 'success' || returnedFromMercadoPago) {
+    if (route.query.checkout === 'success' || returnedFromMercadoPago || returnedFromPaddle) {
       for (
         let attempt = 0;
         attempt < 8
@@ -294,7 +308,7 @@ async function refreshPaymentStatus() {
         </dl>
 
         <fieldset
-          v-if="subscription?.status !== 'active' && subscription?.status !== 'past_due'"
+          v-if="subscription?.status !== 'active' && subscription?.status !== 'past_due' && subscription?.status !== 'paused'"
           class="payment-provider-picker"
         >
           <legend>{{ t('billing.pay.legend') }}</legend>
@@ -312,12 +326,12 @@ async function refreshPaymentStatus() {
               name="payment-currency"
               :value="option"
               :checked="effectiveCurrency === option"
-              :disabled="providerLocked && providerOf(option) !== subscription?.paymentProvider"
+              :disabled="providerLocked && providerForOption(option) !== subscription?.paymentProvider"
               @change="setCurrency(option)"
             />
             <span>
               <strong>{{ t(`billing.currency.option.${option}`) }}</strong>
-              <small>{{ t('billing.pay.optionLine', { price: priceFor(selectedPlan, option), cycle: effectiveInterval === 'year' ? t('billing.interval.perYearSpaced') : t('billing.interval.perMonthSpaced'), provider: providerOf(option) === 'mercadopago' ? (mercadoPagoPaymentMethod === 'pix' ? t('billing.pay.providerPix') : t('billing.pay.providerMp')) : t('billing.pay.providerStripe') }) }}</small>
+              <small>{{ t('billing.pay.optionLine', { price: priceFor(selectedPlan, option), cycle: effectiveInterval === 'year' ? t('billing.interval.perYearSpaced') : t('billing.interval.perMonthSpaced'), provider: providerForOption(option) === 'mercadopago' ? (mercadoPagoPaymentMethod === 'pix' ? t('billing.pay.providerPix') : t('billing.pay.providerMp')) : providerForOption(option) === 'paddle' ? t('billing.pay.providerPaddle') : t('billing.pay.providerStripe') }) }}</small>
             </span>
           </label>
           <div v-if="effectiveCurrency === 'BRL'" class="pix-payment-methods" role="group" :aria-label="t('billing.pay.methodGroup')">
@@ -354,7 +368,7 @@ async function refreshPaymentStatus() {
         <p v-else class="payment-security-note">
           {{ selectedProvider === 'mercadopago'
             ? (mercadoPagoPaymentMethod === 'pix' ? t('billing.pay.processorPix') : t('billing.pay.processorMp'))
-            : t('billing.pay.processorStripe') }}
+            : selectedProvider === 'paddle' ? t('billing.pay.processorPaddle') : t('billing.pay.processorStripe') }}
           {{ t('billing.pay.cardNotStored') }}
         </p>
 
@@ -362,13 +376,22 @@ async function refreshPaymentStatus() {
 
         <div class="payment-actions">
           <button
-            v-if="subscription?.status === 'past_due' && subscription.paymentProvider === 'stripe'"
+            v-if="subscription?.status === 'paused' && subscription.paymentProvider === 'paddle'"
             class="button button-primary"
             type="button"
             :disabled="openingPortal"
             @click="openBillingPortal"
           >
-            {{ openingPortal ? t('billing.sub.openingStripe') : t('billing.pay.updateStripe') }}
+            {{ openingPortal ? t('billing.sub.openingPortal') : t('billing.pay.manage') }}
+          </button>
+          <button
+            v-else-if="subscription?.status === 'past_due' && subscription.paymentProvider === 'stripe'"
+            class="button button-primary"
+            type="button"
+            :disabled="openingPortal"
+            @click="openBillingPortal"
+          >
+            {{ openingPortal ? t('billing.sub.openingPortal') : t('billing.pay.updateStripe') }}
           </button>
           <NuxtLink
             v-else-if="subscription?.status === 'past_due'"
@@ -378,7 +401,7 @@ async function refreshPaymentStatus() {
             {{ t('billing.pay.manage') }}
           </NuxtLink>
           <button
-            v-else-if="subscription?.status !== 'active'"
+            v-else-if="subscription?.status !== 'active' && subscription?.status !== 'paused'"
             class="button button-primary"
             type="button"
             :disabled="startingCheckout || planExceedsUsage"
@@ -386,12 +409,12 @@ async function refreshPaymentStatus() {
           >
             {{ startingCheckout ? t('billing.pay.connecting') : t('billing.pay.continueWith', { provider: providerName(selectedProvider) }) }}
           </button>
-          <NuxtLink v-else class="button button-primary" to="/dashboard">
+          <NuxtLink v-else-if="subscription?.status === 'active'" class="button button-primary" to="/dashboard">
             {{ t('billing.pay.accessFiles') }} <IconSymbol name="arrow-right" />
           </NuxtLink>
 
           <NuxtLink
-            v-if="subscription?.status !== 'active' && subscription?.status !== 'past_due'"
+            v-if="subscription?.status !== 'active' && subscription?.status !== 'past_due' && subscription?.status !== 'paused'"
             class="button button-plan"
             to="/subscription"
           >
