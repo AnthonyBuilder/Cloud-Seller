@@ -11387,12 +11387,55 @@ h1, h2, h3, h4, p, li {
   margin: 0 0 14px;
 }
 
+.file-explorer-location {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 11px;
+  background: var(--ui-surface-2);
+}
+
+.file-explorer-location .breadcrumbs {
+  min-width: 0;
+  margin: 0;
+}
+
+.file-explorer-location .breadcrumbs button {
+  max-width: min(32vw, 280px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-explorer-location .breadcrumbs button:disabled {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+.file-explorer-item-count {
+  flex: 0 0 auto;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .file-explorer .file-search {
   width: min(560px, 62%);
 }
 
 .file-explorer .file-options-toolbar {
   margin: 0 0 12px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .file-explorer .files-drop-zone {
@@ -11408,6 +11451,25 @@ h1, h2, h3, h4, p, li {
   border-radius: 10px;
   background: transparent;
   box-shadow: none;
+}
+
+.file-explorer .files-heading {
+  background: var(--ui-surface-2);
+  color: var(--ui-muted);
+}
+
+.file-explorer .file-row:not(.grid-item) {
+  transition: background-color .16s ease;
+}
+
+.file-explorer .file-row:not(.grid-item) .file-actions {
+  opacity: .68;
+  transition: opacity .16s ease;
+}
+
+.file-explorer .file-row:not(.grid-item):hover .file-actions,
+.file-explorer .file-row:not(.grid-item):focus-within .file-actions {
+  opacity: 1;
 }
 
 .file-explorer .files-panel-grid {
@@ -11470,6 +11532,15 @@ h1, h2, h3, h4, p, li {
     gap: 10px;
   }
 
+  .file-explorer-location {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+
+  .file-explorer-location .breadcrumbs button {
+    max-width: 38vw;
+  }
+
   .file-explorer .file-search {
     width: 100%;
   }
@@ -11481,5 +11552,11 @@ h1, h2, h3, h4, p, li {
   .file-explorer .files-panel-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 8px;
+  }
+}
+
+@media (hover: none) {
+  .file-explorer .file-row:not(.grid-item) .file-actions {
+    opacity: 1;
   }
 }

@@ -1362,6 +1362,21 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </div>
 
+      <div class="file-explorer-location">
+        <nav class="breadcrumbs" :aria-label="t('dash.breadcrumbs.aria')">
+          <button
+            v-for="(crumb, index) in breadcrumbs"
+            :key="crumb.path"
+            type="button"
+            :disabled="index === breadcrumbs.length - 1"
+            @click="goToBreadcrumb(crumb.path)"
+          >
+            {{ crumb.name }}
+          </button>
+        </nav>
+        <span class="file-explorer-item-count">{{ tp('dash.itemCount', itemCount) }}</span>
+      </div>
+
       <div class="file-options-toolbar">
         <button
           class="organization-toggle"
@@ -1453,18 +1468,6 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
         <span v-if="bulkProgress" class="bulk-progress" aria-live="polite">{{ bulkProgress }}</span>
       </div>
-
-      <nav class="breadcrumbs" :aria-label="t('dash.breadcrumbs.aria')">
-        <button
-          v-for="(crumb, index) in breadcrumbs"
-          :key="crumb.path"
-          type="button"
-          :disabled="index === breadcrumbs.length - 1"
-          @click="goToBreadcrumb(crumb.path)"
-        >
-          {{ crumb.name }}
-        </button>
-      </nav>
 
       <p v-if="uploadMessage" class="upload-message">{{ uploadMessage }}</p>
       <p class="drop-hint">
