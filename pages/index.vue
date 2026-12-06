@@ -41,7 +41,7 @@ type ClientSubscription = {
   name: string
   storage: string
   quotaBytes: number
-  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
 }
 
 type ClientSummary = {
@@ -81,6 +81,7 @@ function planStatusLabel(status?: ClientSubscription['status']) {
   if (status === 'trial') return 'Período de teste'
   if (status === 'expired') return 'Plano expirado'
   if (status === 'past_due') return 'Pagamento pendente'
+  if (status === 'paused') return 'Assinatura pausada'
   if (status === 'canceled') return 'Assinatura cancelada'
   return 'Plano não ativo'
 }

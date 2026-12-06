@@ -34,6 +34,9 @@ export default defineNuxtConfig({
     dynamodbRegion: process.env.DYNAMODB_REGION || process.env.AWS_REGION || process.env.S3_REGION || 'us-east-2',
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+    paddleApiKey: process.env.PADDLE_API_KEY || '',
+    paddleWebhookSecret: process.env.PADDLE_WEBHOOK_SECRET || '',
+    paddleEnvironment: process.env.PADDLE_ENVIRONMENT || 'sandbox',
     mercadoPagoAccessToken: process.env.MERCADOPAGO_ACCESS_TOKEN || '',
     mercadoPagoWebhookSecret: process.env.MERCADOPAGO_WEBHOOK_SECRET || '',
     public: {

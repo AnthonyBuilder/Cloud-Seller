@@ -7,7 +7,7 @@
 //   para um provedor sem taxa de saída (Cloudflare R2 ou Backblaze B2) e de medir o uso real.
 //   Em S3 Standard esses preços dão prejuízo.
 //
-// Moedas: BRL (Mercado Pago), USD e EUR (Stripe). EUR fica desligada até configurar IVA
+// Moedas: BRL (Mercado Pago), USD e EUR (Paddle). EUR fica desligada até configurar IVA
 // (NUXT_PUBLIC_ENABLE_EUR=true). Os preços de cada moeda são tabelas fixas, nunca conversão ao vivo.
 // Revise as premissas a cada trimestre ou quando o dólar variar mais de 8%.
 
@@ -54,7 +54,7 @@ export function buildPlanCatalog(book: PriceBookName = 'seguro') {
     return {
       ...base,
       priceBrlCents: prices.BRL,
-      priceCents: prices.USD, // USD, mantido por compatibilidade com o checkout do Stripe
+      priceCents: prices.USD, // USD, mantido por compatibilidade com chamadas existentes
       priceEurCents: prices.EUR,
       priceBrl: prices.BRL / 100,
       priceUsd: prices.USD / 100,

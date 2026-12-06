@@ -21,8 +21,8 @@ const UTILIZATION = { essencial: 0.6, pro: 0.45, familia: 0.35 }
 
 const FEES = {
   BRL: { pct: 0.035, fixUsd: 0.3 / 5.9 },
-  USD: { pct: 0.05, fixUsd: 0.3 },
-  EUR: { pct: 0.05, fixUsd: 0.3 },
+  USD: { pct: 0.05, fixUsd: 0.5 },
+  EUR: { pct: 0.05, fixUsd: 0.5 },
 }
 const TAX = 0.08       // impostos sobre a receita (confirmar com o contador)
 const RESERVE = 0.1    // suporte e inadimplência

@@ -15,8 +15,8 @@ assert.equal(currencyForCountry('', {}), 'USD')
 assert.equal(currencyForCountry('US', { acceptLanguage: 'pt-BR' }), 'USD') // país vence idioma
 // provedor
 assert.equal(providerForCurrency('BRL'), 'mercadopago')
-assert.equal(providerForCurrency('USD'), 'stripe')
-assert.equal(providerForCurrency('EUR'), 'stripe')
+assert.equal(providerForCurrency('USD'), 'paddle')
+assert.equal(providerForCurrency('EUR'), 'paddle')
 assert.deepEqual(enabledCurrencies(false), ['BRL','USD'])
 assert.ok(isCurrency('BRL') && !isCurrency('GBP'))
 // livros de preço

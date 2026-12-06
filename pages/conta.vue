@@ -34,7 +34,7 @@ async function loadProfileSummary() {
       subscription: {
         name: string
         storage: string
-        status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+        status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
       } | null
       usedBytes: number
     }>('/api/subscription', { headers: authHeaders() })

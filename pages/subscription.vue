@@ -25,8 +25,8 @@ type Subscription = {
   priceEur: number
   billingInterval?: 'month' | 'year'
   currency?: 'BRL' | 'USD' | 'EUR'
-  paymentProvider?: 'stripe' | 'mercadopago'
-  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'canceled'
+  paymentProvider?: 'stripe' | 'paddle' | 'mercadopago'
+  status: 'active' | 'trial' | 'expired' | 'incomplete' | 'past_due' | 'paused' | 'canceled'
   trialEndsAt?: number
 }
 
@@ -113,21 +113,27 @@ const paymentNote = computed(() => {
 const showPricingControls = computed(() => !loading.value && (!subscription.value || canChoosePaidPlan.value))
 
 function statusLabel(status: Subscription['status']) {
-  const key = ['active', 'trial', 'expired', 'past_due', 'canceled'].includes(status) ? status : 'pending'
+  const key = ['active', 'trial', 'expired', 'past_due', 'paused', 'canceled'].includes(status) ? status : 'pending'
   return t(`billing.sub.status.${key}`)
 }
 
 function statusMessage(current: Subscription) {
-  const stripe = current.paymentProvider !== 'mercadopago'
+  const providerName = current.paymentProvider === 'mercadopago'
+    ? 'Mercado Pago'
+    : current.paymentProvider === 'paddle' ? 'Paddle' : 'Stripe'
   switch (current.status) {
     case 'active':
-      return t('billing.sub.msg.active', { provider: stripe ? 'Stripe' : 'Mercado Pago' })
+      return t('billing.sub.msg.active', { provider: providerName })
     case 'trial':
       return t('billing.sub.msg.trial', { date: formatTrialEnd(current.trialEndsAt) })
     case 'expired':
       return t('billing.sub.msg.expired')
     case 'past_due':
-      return t(stripe ? 'billing.sub.msg.pastDueStripe' : 'billing.sub.msg.pastDueMp')
+      return t(current.paymentProvider === 'mercadopago'
+        ? 'billing.sub.msg.pastDueMp'
+        : current.paymentProvider === 'paddle' ? 'billing.sub.msg.pastDuePaddle' : 'billing.sub.msg.pastDueStripe')
+    case 'paused':
+      return t('billing.sub.msg.paused')
     case 'canceled':
       return t('billing.sub.msg.canceled')
     default:
@@ -389,13 +395,13 @@ onBeforeUnmount(() => {
                 {{ t('billing.sub.accessFiles') }} <IconSymbol name="arrow-right" />
               </NuxtLink>
               <button
-                v-if="(subscription.status === 'active' || subscription.status === 'past_due') && subscription.paymentProvider !== 'mercadopago'"
+                v-if="(subscription.status === 'active' || subscription.status === 'past_due' || subscription.status === 'paused') && subscription.paymentProvider !== 'mercadopago'"
                 class="button button-plan subscription-dashboard-link"
                 type="button"
                 :disabled="openingPortal"
                 @click="openBillingPortal"
               >
-                {{ openingPortal ? t('billing.sub.openingStripe') : subscription.status === 'past_due' ? t('billing.sub.updatePayment') : t('billing.sub.manage') }}
+                {{ openingPortal ? t('billing.sub.openingPortal') : subscription.status === 'past_due' ? t('billing.sub.updatePayment') : t('billing.sub.manage') }}
                 <IconSymbol name="credit-card" />
               </button>
               <button

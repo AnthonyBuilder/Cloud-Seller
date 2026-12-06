@@ -15,17 +15,21 @@ export const FREE_TRIAL_PLAN_ID = 'essencial'
 export const FREE_TRIAL_DURATION_MS = 24 * 60 * 60 * 1000
 
 export type StoragePlan = CatalogPlan
-export type PaymentProvider = 'stripe' | 'mercadopago'
+export type PaymentProvider = 'stripe' | 'paddle' | 'mercadopago'
 export type MercadoPagoPaymentMethod = 'preapproval' | 'pix'
 export type SubscriptionRecord = {
   userId: string
   planId: StoragePlan['id']
-  status: 'active' | 'incomplete' | 'past_due' | 'canceled' | 'trial'
+  status: 'active' | 'incomplete' | 'past_due' | 'paused' | 'canceled' | 'trial'
   trialEndsAt?: number
   paymentProvider?: PaymentProvider
   stripeCustomerId?: string
   stripeSubscriptionId?: string
   stripeCheckoutSessionId?: string
+  paddleCustomerId?: string
+  paddleSubscriptionId?: string
+  paddleTransactionId?: string
+  paddleLastEventAt?: number
   mercadoPagoPreapprovalId?: string
   mercadoPagoInitPoint?: string
   mercadoPagoPreferenceId?: string
@@ -113,7 +117,12 @@ export function canStartFreeTrial(subscription?: SubscriptionRecord) {
   if (!subscription) return true
   return !subscription.trialEndsAt
     && !subscription.stripeSubscriptionId
+    && !subscription.stripeCheckoutSessionId
     && !subscription.mercadoPagoPreapprovalId
+    && !subscription.mercadoPagoInitPoint
+    && !subscription.paddleSubscriptionId
+    && !subscription.paddleCustomerId
+    && !subscription.paddleTransactionId
     && (subscription.status === 'incomplete' || subscription.status === 'canceled')
 }
 
@@ -205,7 +214,7 @@ export async function createFreeTrialSubscription(
       TableName: tableName,
       Key: { userId },
       UpdateExpression: 'SET #status = :trial, planId = :planId, trialEndsAt = :trialEndsAt REMOVE currentPeriodEnd, cancelAtPeriodEnd',
-      ConditionExpression: 'attribute_not_exists(trialEndsAt) AND (attribute_not_exists(stripeSubscriptionId) OR stripeSubscriptionId = :empty) AND (attribute_not_exists(mercadoPagoPreapprovalId) OR mercadoPagoPreapprovalId = :empty) AND (#status = :incomplete OR #status = :canceled)',
+      ConditionExpression: 'attribute_not_exists(trialEndsAt) AND (attribute_not_exists(stripeSubscriptionId) OR stripeSubscriptionId = :empty) AND (attribute_not_exists(stripeCheckoutSessionId) OR stripeCheckoutSessionId = :empty) AND (attribute_not_exists(mercadoPagoPreapprovalId) OR mercadoPagoPreapprovalId = :empty) AND (attribute_not_exists(mercadoPagoInitPoint) OR mercadoPagoInitPoint = :empty) AND (attribute_not_exists(paddleSubscriptionId) OR paddleSubscriptionId = :empty) AND (attribute_not_exists(paddleCustomerId) OR paddleCustomerId = :empty) AND (attribute_not_exists(paddleTransactionId) OR paddleTransactionId = :empty) AND (#status = :incomplete OR #status = :canceled)',
       ExpressionAttributeNames: { '#status': 'status' },
       ExpressionAttributeValues: {
         ':trial': 'trial',
@@ -236,6 +245,10 @@ export async function updateSubscriptionBilling(
     stripeCustomerId?: string
     stripeSubscriptionId?: string
     stripeCheckoutSessionId?: string
+    paddleCustomerId?: string
+    paddleSubscriptionId?: string
+    paddleTransactionId?: string
+    paddleLastEventAt?: number
     mercadoPagoPreapprovalId?: string
     mercadoPagoInitPoint?: string
     mercadoPagoPreferenceId?: string
@@ -247,28 +260,45 @@ export async function updateSubscriptionBilling(
     currency?: Currency
   },
 ) {
-  await getDocumentClient().send(new UpdateCommand({
-    TableName: getTableName(),
-    Key: { userId },
-    UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, mercadoPagoPreferenceId = :preferenceId, mercadoPagoPaymentMethod = :paymentMethod, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}${values.currency ? ', currency = :currency' : ''}`,
-    ExpressionAttributeNames: { '#status': 'status' },
-    ExpressionAttributeValues: {
-      ...(values.billingInterval ? { ':billingInterval': values.billingInterval } : {}),
-      ...(values.currency ? { ':currency': values.currency } : {}),
-      ':status': values.status,
-      ':planId': values.planId,
-      ':paymentProvider': values.paymentProvider || 'stripe',
-      ':customerId': values.stripeCustomerId || '',
-      ':subscriptionId': values.stripeSubscriptionId || '',
-      ':checkoutSessionId': values.stripeCheckoutSessionId || '',
-      ':preapprovalId': values.mercadoPagoPreapprovalId || '',
-      ':initPoint': values.mercadoPagoInitPoint || '',
-      ':preferenceId': values.mercadoPagoPreferenceId || '',
-      ':paymentMethod': values.mercadoPagoPaymentMethod || 'preapproval',
-      ':periodEnd': values.currentPeriodEnd || 0,
-      ':cancelAtPeriodEnd': Boolean(values.cancelAtPeriodEnd),
-    },
-  }))
+  const hasPaddleEvent = typeof values.paddleLastEventAt === 'number'
+  try {
+    await getDocumentClient().send(new UpdateCommand({
+      TableName: getTableName(),
+      Key: { userId },
+      UpdateExpression: `SET #status = :status, planId = :planId, paymentProvider = :paymentProvider, stripeCustomerId = :customerId, stripeSubscriptionId = :subscriptionId, stripeCheckoutSessionId = :checkoutSessionId, paddleCustomerId = :paddleCustomerId, paddleSubscriptionId = :paddleSubscriptionId, paddleTransactionId = :paddleTransactionId, mercadoPagoPreapprovalId = :preapprovalId, mercadoPagoInitPoint = :initPoint, mercadoPagoPreferenceId = :preferenceId, mercadoPagoPaymentMethod = :paymentMethod, currentPeriodEnd = :periodEnd, cancelAtPeriodEnd = :cancelAtPeriodEnd${values.billingInterval ? ', billingInterval = :billingInterval' : ''}${values.currency ? ', currency = :currency' : ''}${hasPaddleEvent ? ', paddleLastEventAt = :paddleLastEventAt' : ''}`,
+      ...(hasPaddleEvent
+        ? {
+            ConditionExpression: '(attribute_not_exists(paddleLastEventAt) OR paddleLastEventAt < :paddleLastEventAt) AND paymentProvider = :paymentProvider AND (attribute_not_exists(paddleSubscriptionId) OR paddleSubscriptionId = :paddleSubscriptionId OR paddleSubscriptionId = :empty)',
+          }
+        : {}),
+      ExpressionAttributeNames: { '#status': 'status' },
+      ExpressionAttributeValues: {
+        ...(values.billingInterval ? { ':billingInterval': values.billingInterval } : {}),
+        ...(values.currency ? { ':currency': values.currency } : {}),
+        ...(hasPaddleEvent ? { ':paddleLastEventAt': values.paddleLastEventAt } : {}),
+        ':status': values.status,
+        ':planId': values.planId,
+        ':paymentProvider': values.paymentProvider || 'stripe',
+        ':customerId': values.stripeCustomerId || '',
+        ':subscriptionId': values.stripeSubscriptionId || '',
+        ':checkoutSessionId': values.stripeCheckoutSessionId || '',
+        ':paddleCustomerId': values.paddleCustomerId || '',
+        ':paddleSubscriptionId': values.paddleSubscriptionId || '',
+        ':paddleTransactionId': values.paddleTransactionId || '',
+        ...(hasPaddleEvent ? { ':empty': '' } : {}),
+        ':preapprovalId': values.mercadoPagoPreapprovalId || '',
+        ':initPoint': values.mercadoPagoInitPoint || '',
+        ':preferenceId': values.mercadoPagoPreferenceId || '',
+        ':paymentMethod': values.mercadoPagoPaymentMethod || 'preapproval',
+        ':periodEnd': values.currentPeriodEnd || 0,
+        ':cancelAtPeriodEnd': Boolean(values.cancelAtPeriodEnd),
+      },
+    }))
+    return true
+  } catch (error) {
+    if (hasPaddleEvent && isConditionalCheckFailed(error)) return false
+    throw error
+  }
 }
 
 export async function saveStripeCheckoutSession(userId: string, sessionId: string) {
@@ -283,6 +313,22 @@ export async function saveStripeCheckoutSession(userId: string, sessionId: strin
       ':provider': 'stripe',
       ':incomplete': 'incomplete',
       ':active': 'active',
+    },
+  }))
+}
+
+export async function savePaddleCheckout(userId: string, customerId: string, transactionId: string) {
+  await getDocumentClient().send(new UpdateCommand({
+    TableName: getTableName(),
+    Key: { userId },
+    UpdateExpression: 'SET paddleCustomerId = :customerId, paddleTransactionId = :transactionId',
+    ConditionExpression: 'paymentProvider = :provider AND #status = :incomplete',
+    ExpressionAttributeNames: { '#status': 'status' },
+    ExpressionAttributeValues: {
+      ':customerId': customerId,
+      ':transactionId': transactionId,
+      ':provider': 'paddle',
+      ':incomplete': 'incomplete',
     },
   }))
 }
