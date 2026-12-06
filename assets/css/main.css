@@ -11373,3 +11373,113 @@ h1, h2, h3, h4, p, li {
     flex: 1 1 140px;
   }
 }
+
+.file-explorer {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+  box-shadow: 0 14px 36px rgba(14, 35, 57, .07);
+}
+
+.file-explorer .dashboard-toolbar {
+  margin: 0 0 14px;
+}
+
+.file-explorer .file-search {
+  width: min(560px, 62%);
+}
+
+.file-explorer .file-options-toolbar {
+  margin: 0 0 12px;
+}
+
+.file-explorer .files-drop-zone {
+  padding: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 15px;
+  background: var(--ui-surface-2);
+}
+
+.file-explorer .files-panel {
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.file-explorer .files-panel-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  padding: 0;
+}
+
+.file-explorer .file-row.grid-item {
+  min-height: 176px;
+  padding: 16px;
+  border-color: var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 4px 14px rgba(14, 35, 57, .045);
+}
+
+.file-explorer .file-row.grid-item:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border));
+  box-shadow: 0 12px 26px rgba(14, 35, 57, .1);
+}
+
+.file-explorer .file-row.grid-item .file-name {
+  align-items: flex-start;
+}
+
+.file-explorer .file-row.grid-item .file-select-checkbox {
+  margin-top: 9px;
+}
+
+.file-explorer .file-row.grid-item .file-name-copy {
+  flex: 1;
+}
+
+.file-explorer .file-row.grid-item .file-name strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.file-explorer .file-row.grid-item .file-actions {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 10px;
+  border-color: var(--ui-border);
+}
+
+.file-explorer .file-row:not(.grid-item):last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 680px) {
+  .file-explorer {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .file-explorer .dashboard-toolbar {
+    gap: 10px;
+  }
+
+  .file-explorer .file-search {
+    width: 100%;
+  }
+
+  .file-explorer .files-drop-zone {
+    padding: 5px;
+  }
+
+  .file-explorer .files-panel-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 8px;
+  }
+}

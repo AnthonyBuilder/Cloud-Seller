@@ -1341,6 +1341,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </section>
 
+      <section class="file-explorer" :aria-label="t('dash.nav.files')">
       <div class="dashboard-toolbar">
         <label class="file-search">
           <IconSymbol name="search" />
@@ -1359,74 +1360,6 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           </button>
           <input ref="fileInput" class="hidden-file-input" type="file" multiple @change="handleFileSelection" />
         </div>
-      </div>
-
-      <div class="dashboard-information-grid">
-      <section class="backup-status-panel" aria-labelledby="backup-status-title">
-        <div class="backup-status-heading">
-          <div>
-            <span class="eyebrow">{{ t('dash.backup.eyebrow') }}</span>
-            <h2 id="backup-status-title">{{ t('dash.backup.title') }}</h2>
-          </div>
-          <NuxtLink class="text-link" to="/backups">{{ t('dash.backup.viewAll') }}</NuxtLink>
-        </div>
-        <div class="backup-overview">
-          <article>
-            <span class="backup-overview-icon">●</span>
-            <div><small>{{ t('dash.backup.activeDevices') }}</small><strong>{{ activeBackupCount }}</strong></div>
-          </article>
-          <article>
-            <span class="backup-overview-icon">#</span>
-            <div><small>{{ t('dash.backup.protectedFiles') }}</small><strong>{{ protectedFileCount }}</strong></div>
-          </article>
-          <article>
-            <span class="backup-overview-icon">↻</span>
-            <div><small>{{ t('dash.backup.lastBackup') }}</small><strong>{{ latestDesktopBackup }}</strong></div>
-          </article>
-        </div>
-        <div v-if="desktopBackups.length" class="backup-device-list">
-          <article v-for="device in desktopBackups" :key="device.deviceId" class="backup-status-card">
-            <div class="backup-status-name">
-              <span class="backup-status-dot" :class="{ active: device.active }"></span>
-              <div>
-                <strong>{{ device.deviceName }}</strong>
-                <small>{{ device.active ? t('dash.backup.active') : t('dash.backup.inactive') }}</small>
-              </div>
-            </div>
-            <dl>
-              <div><dt>{{ t('dash.backup.lastBackup') }}</dt><dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd></div>
-              <div><dt>{{ t('dash.backup.nextBackup') }}</dt><dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd></div>
-              <div><dt>{{ t('dash.backup.protectedFiles') }}</dt><dd>{{ device.filesBackedUp }}</dd></div>
-            </dl>
-            <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
-            <p v-if="device.folders.length" class="backup-status-folders">
-              {{ t('dash.backup.protectedFolders') }} {{ device.folders.join(', ') }}
-            </p>
-          </article>
-        </div>
-        <div v-else class="backup-empty-state">
-          <span><IconSymbol name="cloud-upload" /></span>
-          <div>
-            <strong>{{ t('dash.backup.emptyTitle') }}</strong>
-            <p>{{ t('dash.backup.emptyText') }}</p>
-          </div>
-          <NuxtLink class="button button-primary button-small" to="/backups">{{ t('dash.backup.configure') }}</NuxtLink>
-        </div>
-      </section>
-
-      <section v-if="categoryUsage.length" class="category-usage" :aria-label="t('dash.usage.aria')">
-        <article v-for="item in categoryUsage" :key="item.category" class="category-usage-card">
-          <span class="category-usage-icon" :class="`type-${item.category}`">
-            <IconSymbol :name="categoryIconName(item.category)" />
-          </span>
-          <span class="category-usage-copy">
-            <strong>{{ item.label }}</strong>
-            <small>{{ tp('dash.usage.files', item.count) }}</small>
-          </span>
-          <strong class="category-usage-size">{{ formatSize(item.bytes) }}</strong>
-        </article>
-        <span class="category-usage-total">{{ tp('dash.usage.total', totalFileCount) }}</span>
-      </section>
       </div>
 
       <div class="file-options-toolbar">
@@ -1711,6 +1644,75 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             </p>
           </div>
         </div>
+      </div>
+      </section>
+
+      <div class="dashboard-information-grid">
+        <section class="backup-status-panel" aria-labelledby="backup-status-title">
+          <div class="backup-status-heading">
+            <div>
+              <span class="eyebrow">{{ t('dash.backup.eyebrow') }}</span>
+              <h2 id="backup-status-title">{{ t('dash.backup.title') }}</h2>
+            </div>
+            <NuxtLink class="text-link" to="/backups">{{ t('dash.backup.viewAll') }}</NuxtLink>
+          </div>
+          <div class="backup-overview">
+            <article>
+              <span class="backup-overview-icon">●</span>
+              <div><small>{{ t('dash.backup.activeDevices') }}</small><strong>{{ activeBackupCount }}</strong></div>
+            </article>
+            <article>
+              <span class="backup-overview-icon">#</span>
+              <div><small>{{ t('dash.backup.protectedFiles') }}</small><strong>{{ protectedFileCount }}</strong></div>
+            </article>
+            <article>
+              <span class="backup-overview-icon">↻</span>
+              <div><small>{{ t('dash.backup.lastBackup') }}</small><strong>{{ latestDesktopBackup }}</strong></div>
+            </article>
+          </div>
+          <div v-if="desktopBackups.length" class="backup-device-list">
+            <article v-for="device in desktopBackups" :key="device.deviceId" class="backup-status-card">
+              <div class="backup-status-name">
+                <span class="backup-status-dot" :class="{ active: device.active }"></span>
+                <div>
+                  <strong>{{ device.deviceName }}</strong>
+                  <small>{{ device.active ? t('dash.backup.active') : t('dash.backup.inactive') }}</small>
+                </div>
+              </div>
+              <dl>
+                <div><dt>{{ t('dash.backup.lastBackup') }}</dt><dd>{{ formatDesktopDate(device.lastBackupAt) }}</dd></div>
+                <div><dt>{{ t('dash.backup.nextBackup') }}</dt><dd>{{ formatDesktopDate(device.nextBackupAt) }}</dd></div>
+                <div><dt>{{ t('dash.backup.protectedFiles') }}</dt><dd>{{ device.filesBackedUp }}</dd></div>
+              </dl>
+              <p v-if="device.lastError" class="backup-status-error">{{ device.lastError }}</p>
+              <p v-if="device.folders.length" class="backup-status-folders">
+                {{ t('dash.backup.protectedFolders') }} {{ device.folders.join(', ') }}
+              </p>
+            </article>
+          </div>
+          <div v-else class="backup-empty-state">
+            <span><IconSymbol name="cloud-upload" /></span>
+            <div>
+              <strong>{{ t('dash.backup.emptyTitle') }}</strong>
+              <p>{{ t('dash.backup.emptyText') }}</p>
+            </div>
+            <NuxtLink class="button button-primary button-small" to="/backups">{{ t('dash.backup.configure') }}</NuxtLink>
+          </div>
+        </section>
+
+        <section v-if="categoryUsage.length" class="category-usage" :aria-label="t('dash.usage.aria')">
+          <article v-for="item in categoryUsage" :key="item.category" class="category-usage-card">
+            <span class="category-usage-icon" :class="`type-${item.category}`">
+              <IconSymbol :name="categoryIconName(item.category)" />
+            </span>
+            <span class="category-usage-copy">
+              <strong>{{ item.label }}</strong>
+              <small>{{ tp('dash.usage.files', item.count) }}</small>
+            </span>
+            <strong class="category-usage-size">{{ formatSize(item.bytes) }}</strong>
+          </article>
+          <span class="category-usage-total">{{ tp('dash.usage.total', totalFileCount) }}</span>
+        </section>
       </div>
     </section>
 
