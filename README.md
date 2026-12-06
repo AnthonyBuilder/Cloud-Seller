@@ -32,13 +32,15 @@ para o checkout hospedado. Em desenvolvimento, use as credenciais de sandbox no 
 Configure `PADDLE_ENVIRONMENT=sandbox`, `PADDLE_API_KEY` e `PADDLE_WEBHOOK_SECRET`.
 Em produção, mude o ambiente para `production` e use somente credenciais live nas variáveis
 privadas da Vercel. Nunca coloque chaves Paddle no navegador ou no Git.
+Configure também `NUXT_PUBLIC_PADDLE_CLIENT_TOKEN` com um token client-side live; ele é usado
+somente pelo Paddle.js e não substitui nem expõe a API key.
 
 No catálogo do Paddle, crie preços recorrentes para os três planos, em USD e EUR, nos ciclos
 mensal e anual. O valor anual deve ser 11 mensalidades (1 mês grátis), conforme
 `utils/plan-catalog.ts`. Defina os 12 IDs `PADDLE_PRICE_<PLANO>_<MOEDA>_<CICLO>` listados em
-`.env.example`. Configure e aprove o domínio de checkout e a página de pagamento padrão da
-conta Paddle antes de testar os redirecionamentos. Defina o retorno de sucesso para
-`https://SEU-DOMINIO/payment?checkout=success&provider=paddle`.
+`.env.example`. Aprove o domínio no Paddle e configure o link de pagamento padrão da conta
+para `https://SEU-DOMINIO/payment`. Essa página carrega Paddle.js para abrir a transação e
+redireciona para `https://SEU-DOMINIO/payment?checkout=success&provider=paddle` após o pagamento.
 
 Crie uma notification destination apontando para
 `https://SEU-DOMINIO/api/billing/paddle/webhook` e marque `subscription.created`,

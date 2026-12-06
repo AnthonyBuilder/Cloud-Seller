@@ -110,6 +110,7 @@ const messages: Messages = {
   'billing.pay.stillConfirming': 'Your payment is still being confirmed. Please try refreshing again in a moment.',
   'billing.pay.errLoad': 'We couldn\'t load the payment details.',
   'billing.pay.errCheckout': 'We couldn\'t start the secure checkout.',
+  'billing.pay.errPaddleInit': 'We couldn\'t open Paddle’s secure checkout. Please try again later.',
   'billing.pay.errPortal': 'We couldn\'t open payment management.',
   'billing.pay.errRefresh': 'We couldn\'t refresh the payment status.',
   'billing.pay.confirmCancelPendingCheckout': 'Cancel the pending recurring Mercado Pago checkout and switch to USD/Paddle?',

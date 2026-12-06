@@ -6,6 +6,21 @@ const { t, locale } = useT()
 useHead({ title: () => t('billing.title.payment') })
 
 const route = useRoute()
+type PaddleClient = {
+  Environment: { set: (environment: 'sandbox') => void }
+  Initialize: (options: {
+    token: string
+    checkout: {
+      settings: {
+        displayMode: 'overlay'
+        locale: string
+        theme: 'dark'
+        successUrl: string
+      }
+    }
+  }) => void
+}
+type WindowWithPaddle = Window & { Paddle?: PaddleClient }
 
 type Plan = {
   id: string
@@ -119,6 +134,54 @@ function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
 }
 
+async function initializePaddlePaymentLink() {
+  if (typeof route.query._ptxn !== 'string') return
+
+  const config = useRuntimeConfig().public
+  const clientToken = String(config.paddleClientToken || '').trim()
+  if (!clientToken) {
+    error.value = t('billing.pay.errPaddleInit')
+    return
+  }
+
+  const paddleWindow = window as WindowWithPaddle
+  if (!paddleWindow.Paddle) {
+    await new Promise<void>((resolve) => {
+      const script = document.createElement('script')
+      script.src = 'https://cdn.paddle.com/paddle/v2/paddle.js'
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        error.value = t('billing.pay.errPaddleInit')
+        resolve()
+      }
+      document.head.append(script)
+    })
+  }
+
+  const paddle = paddleWindow.Paddle
+  if (!paddle) {
+    error.value = t('billing.pay.errPaddleInit')
+    return
+  }
+
+  if (config.paddleEnvironment === 'sandbox') {
+    paddle.Environment.set('sandbox')
+  }
+
+  paddle.Initialize({
+    token: clientToken,
+    checkout: {
+      settings: {
+        displayMode: 'overlay',
+        locale: locale.value === 'pt-BR' ? 'pt-BR' : 'en',
+        theme: 'dark',
+        successUrl: `${window.location.origin}/payment?provider=paddle&checkout=success`,
+      },
+    },
+  })
+}
+
 function formatSize(bytes: number) {
   if (bytes === 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -163,6 +226,7 @@ onMounted(async () => {
   }
 
   try {
+    await initializePaddlePaymentLink()
     await loadSubscription()
     if (route.query.checkout === 'success' || returnedFromMercadoPago || returnedFromPaddle) {
       for (

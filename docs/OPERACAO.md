@@ -13,6 +13,9 @@ Marque cada item. Sem eles, o recurso correspondente não funciona.
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Credenciais do servidor para S3 e DynamoDB | somente nos secrets da Vercel |
 | `MERCADOPAGO_ACCESS_TOKEN` | Cobrança em reais (token de produção) | `APP_USR-...` |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Validação do webhook do Mercado Pago | assinatura secreta do painel |
+| `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET` | Cobrança Paddle no servidor e validação de webhooks | credenciais live em produção |
+| `PADDLE_ENVIRONMENT` | Ambiente Paddle usado pelo servidor e Paddle.js | `production` |
+| `NUXT_PUBLIC_PADDLE_CLIENT_TOKEN` | Inicializar Paddle.js no navegador | token client-side live (não use API key) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Cobrança em USD/EUR | do painel do Stripe |
 | `CRON_SECRET` | Autoriza a limpeza diária da lixeira | um texto longo e aleatório |
 | `NUXT_PUBLIC_COMPANY_NAME`, `NUXT_PUBLIC_COMPANY_CNPJ`, `NUXT_PUBLIC_COMPANY_ADDRESS` | Dados nas páginas legais e no rodapé | |

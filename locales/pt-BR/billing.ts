@@ -110,6 +110,7 @@ const messages: Messages = {
   'billing.pay.stillConfirming': 'O pagamento ainda está sendo confirmado. Tente atualizar novamente em instantes.',
   'billing.pay.errLoad': 'Não foi possível carregar os dados do pagamento.',
   'billing.pay.errCheckout': 'Não foi possível iniciar o pagamento seguro.',
+  'billing.pay.errPaddleInit': 'Não foi possível abrir o checkout seguro do Paddle. Tente novamente mais tarde.',
   'billing.pay.errPortal': 'Não foi possível abrir o gerenciamento do pagamento.',
   'billing.pay.errRefresh': 'Não foi possível atualizar o status do pagamento.',
   'billing.pay.confirmCancelPendingCheckout': 'Cancelar a tentativa recorrente pendente no Mercado Pago e trocar para USD/Paddle?',

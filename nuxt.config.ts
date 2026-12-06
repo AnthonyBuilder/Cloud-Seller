@@ -43,6 +43,8 @@ export default defineNuxtConfig({
       cognitoDomain: process.env.NUXT_PUBLIC_COGNITO_DOMAIN || '',
       cognitoClientId: process.env.COGNITO_CLIENT_ID || '',
       cognitoRedirectUri: process.env.NUXT_PUBLIC_COGNITO_REDIRECT_URI || 'http://localhost:3000/login',
+      paddleClientToken: process.env.NUXT_PUBLIC_PADDLE_CLIENT_TOKEN || '',
+      paddleEnvironment: process.env.PADDLE_ENVIRONMENT || 'sandbox',
       priceBook: process.env.NUXT_PUBLIC_PRICE_BOOK || 'seguro',
       // Dados legais exibidos nas páginas Termos, Privacidade e Reembolso e no rodapé.
       companyName: process.env.NUXT_PUBLIC_COMPANY_NAME || '',
