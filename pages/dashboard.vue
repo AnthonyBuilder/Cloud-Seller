@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
-import { animateFileItems } from '~/utils/file-item-animation'
+import { animateFileItems, animateItemShift, captureItemPositions } from '~/utils/file-item-animation'
 import { formatSize as formatByteSize } from '~/utils/format-size'
 import type { ShareDuration } from '~/utils/file-sharing'
 import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
@@ -353,8 +353,10 @@ async function refreshStorageWithAnimation(leaving: string[] = [], entering: str
   const exit = animateFileItems(fileList.value, leaving, 'leave')
   try {
     await exit.finished
+    const previous = captureItemPositions(fileList.value)
     await refreshStorage()
     await nextTick()
+    animateItemShift(fileList.value, previous)
     animateFileItems(fileList.value, entering, 'enter')
   } finally {
     exit.cleanup()
@@ -444,6 +446,43 @@ const currentFiles = computed(() => {
 })
 
 const itemCount = computed(() => currentFolders.value.length + currentFiles.value.length)
+
+const searchOpen = ref(false)
+const searchActive = ref(0)
+type SearchResult =
+  | { kind: 'file'; key: string; name: string; location: string; file: CloudFile }
+  | { kind: 'folder'; key: string; name: string; location: string; folder: CloudFolder }
+
+const searchResults = computed<SearchResult[]>(() => {
+  const term = search.value.trim().toLowerCase()
+  if (!term) return []
+  const folderResults: SearchResult[] = folders.value
+    .filter(folder => folder.name.toLowerCase().includes(term))
+    .map(folder => ({ kind: 'folder', key: `folder:${folder.path}`, name: folder.name, location: folder.parent, folder }))
+  const fileResults: SearchResult[] = files.value
+    .filter(file => file.name.toLowerCase().includes(term))
+    .map(file => ({ kind: 'file', key: `file:${file.id}`, name: file.name, location: file.folder, file }))
+  return [...folderResults, ...fileResults].slice(0, 8)
+})
+
+watch(search, () => {
+  searchOpen.value = true
+  searchActive.value = 0
+})
+
+function moveSearchActive(step: number) {
+  const total = searchResults.value.length
+  if (!total) return
+  searchOpen.value = true
+  searchActive.value = (searchActive.value + step + total) % total
+}
+
+async function pickSearchResult(result?: SearchResult) {
+  if (!result) return
+  searchOpen.value = false
+  if (result.kind === 'folder') await openFolder(result.folder)
+  else await openLargestFile(result.file)
+}
 const selectedFiles = computed(() => currentFiles.value.filter(file => selectedFileIds.value.includes(file.id)))
 const allVisibleFilesSelected = computed(() =>
   currentFiles.value.length > 0 && currentFiles.value.every(file => selectedFileIds.value.includes(file.id)),
@@ -1631,10 +1670,45 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
 
       <section class="file-explorer" :aria-label="t('dash.nav.files')">
       <div class="dashboard-toolbar">
+        <div class="file-search-wrap">
         <label class="file-search">
           <IconSymbol name="search" />
-          <input v-model="search" type="search" :placeholder="t('dash.search.placeholder')" />
+          <input
+            v-model="search"
+            type="search"
+            role="combobox"
+            :aria-expanded="searchOpen && searchResults.length > 0"
+            aria-controls="search-results"
+            autocomplete="off"
+            :placeholder="t('dash.search.placeholder')"
+            @focus="searchOpen = true"
+            @blur="searchOpen = false"
+            @keydown.down.prevent="moveSearchActive(1)"
+            @keydown.up.prevent="moveSearchActive(-1)"
+            @keydown.enter.prevent="searchOpen && pickSearchResult(searchResults[searchActive])"
+            @keydown.esc="searchOpen = false"
+          />
         </label>
+        <ul v-if="searchOpen && search.trim()" id="search-results" class="search-results" role="listbox" @mousedown.prevent>
+          <li v-if="!searchResults.length" class="search-results-empty">{{ t('dash.empty.search.title') }}</li>
+          <li
+            v-for="(result, index) in searchResults"
+            :key="result.key"
+            role="option"
+            :aria-selected="index === searchActive"
+            :class="{ active: index === searchActive }"
+            @mouseenter="searchActive = index"
+            @click="pickSearchResult(result)"
+          >
+            <span class="search-result-icon"><IconSymbol :name="result.kind === 'folder' ? 'folder' : 'document'" /></span>
+            <span class="search-result-text">
+              <strong>{{ result.name }}</strong>
+              <small>{{ result.location }}</small>
+            </span>
+            <span v-if="result.kind === 'file'" class="search-result-meta">{{ formatSize(result.file.size) }}</span>
+          </li>
+        </ul>
+        </div>
         <div class="dashboard-actions">
           <button class="folder-button" type="button" @click="createFolder"><IconSymbol name="plus" /> {{ t('dash.newFolder') }}</button>
           <button
