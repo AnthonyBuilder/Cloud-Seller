@@ -1,5 +1,30 @@
 type ItemAnimationPhase = 'enter' | 'leave'
 
+export function captureItemPositions(container: HTMLElement | null) {
+  const positions = new Map<string, DOMRect>()
+  container?.querySelectorAll<HTMLElement>('[data-file-animation-key]').forEach((element) => {
+    positions.set(element.dataset.fileAnimationKey || '', element.getBoundingClientRect())
+  })
+  return positions
+}
+
+// FLIP: slides remaining items from their previous positions to the new layout.
+export function animateItemShift(container: HTMLElement | null, previous: Map<string, DOMRect>) {
+  if (!container || container.ownerDocument.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  container.querySelectorAll<HTMLElement>('[data-file-animation-key]').forEach((element) => {
+    const before = previous.get(element.dataset.fileAnimationKey || '')
+    if (!before || typeof element.animate !== 'function') return
+    const after = element.getBoundingClientRect()
+    const dx = before.left - after.left
+    const dy = before.top - after.top
+    if (!dx && !dy) return
+    element.animate(
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+      { duration: 240, easing: 'ease-out' },
+    )
+  })
+}
+
 export function animateFileItems(container: HTMLElement | null, keys: string[], phase: ItemAnimationPhase) {
   const animations: Array<{ element: HTMLElement; animation: Animation; wasInert: boolean }> = []
   if (container && keys.length && !container.ownerDocument.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

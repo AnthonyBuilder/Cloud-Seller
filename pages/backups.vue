@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { animateFileItems } from '~/utils/file-item-animation'
+import { animateFileItems, animateItemShift, captureItemPositions } from '~/utils/file-item-animation'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 type DesktopBackup = {
@@ -104,7 +104,10 @@ async function deactivateDevice(device: DesktopBackup) {
     const exit = animateFileItems(deviceList.value, [`device:${device.deviceId}`], 'leave')
     try {
       await exit.finished
+      const previous = captureItemPositions(deviceList.value)
       devices.value = devices.value.filter(item => item.deviceId !== device.deviceId)
+      await nextTick()
+      animateItemShift(deviceList.value, previous)
     } finally {
       exit.cleanup()
     }
