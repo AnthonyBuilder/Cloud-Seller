@@ -11690,3 +11690,205 @@ h1, h2, h3, h4, p, li {
 .upload-progress-track-batch {
   height: 4px;
 }
+
+/* ---- Página inicial e painel: superfícies e hierarquia visual ---- */
+.home-page .hero {
+  min-height: 570px;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 82% 30%, rgba(59, 141, 215, .28), transparent 40%),
+    radial-gradient(ellipse at 5% 100%, rgba(51, 166, 151, .13), transparent 38%),
+    linear-gradient(120deg, #0b1829, #142d47);
+}
+
+.home-page .hero .eyebrow {
+  color: #b6d9fc;
+}
+
+.home-page .hero-description {
+  color: #c3d2e1;
+}
+
+.home-page .hero-art::after {
+  position: absolute;
+  z-index: -1;
+  inset: 9% 7%;
+  border: 1px solid rgba(192, 220, 246, .2);
+  border-radius: 32px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .015));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 24px 60px rgba(3, 14, 28, .18);
+  content: '';
+}
+
+.home-page .floating-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+
+.home-page .benefits {
+  border-radius: 26px;
+}
+
+.home-page .benefit-item,
+.home-page .step-card,
+.home-page .plan-card {
+  box-shadow: 0 12px 32px rgba(20, 52, 83, .06);
+}
+
+.home-page .client-home-heading {
+  min-height: 190px;
+  align-items: center;
+  padding: clamp(24px, 4vw, 42px);
+  border-color: rgba(136, 186, 233, .22);
+  background:
+    radial-gradient(ellipse at 90% 15%, rgba(68, 151, 221, .32), transparent 42%),
+    linear-gradient(115deg, #10243a, #1a3b59);
+  box-shadow: 0 18px 42px rgba(15, 42, 67, .16);
+}
+
+.home-page .client-home-heading .eyebrow {
+  color: #9dcaf3;
+}
+
+.home-page .client-home-heading h1 {
+  color: #fff;
+}
+
+.home-page .client-home-heading p {
+  color: #c6d8e8;
+  overflow-wrap: anywhere;
+}
+
+.home-page .client-home-overview {
+  gap: 16px;
+}
+
+.home-page .client-home-overview article {
+  min-height: 132px;
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.home-page .client-home-icon,
+.home-page .client-home-options a > span {
+  background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
+  color: var(--ui-accent);
+}
+
+.home-page .client-home-overview strong {
+  font-size: 18px;
+}
+
+.home-page .client-home-storage {
+  margin: 16px 0 22px;
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.home-page .client-home-options {
+  gap: 14px;
+}
+
+.home-page .client-home-options a {
+  min-height: 100px;
+  padding: 18px;
+  border-radius: 16px;
+}
+
+.home-page .client-home-options strong {
+  font-size: 14px;
+}
+
+.dashboard-page .dashboard-header {
+  padding: 24px 26px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(67, 145, 211, .13), transparent 48%),
+    var(--ui-surface);
+  box-shadow: 0 12px 32px rgba(25, 58, 91, .05);
+}
+
+.dashboard-page .dashboard-header h1 {
+  letter-spacing: -.04em;
+}
+
+.dashboard-page .dashboard-item-count {
+  border-color: var(--ui-border);
+  background: var(--ui-surface-2);
+  color: var(--ui-muted);
+}
+
+.dashboard-page .dashboard-overview-cards {
+  gap: 16px;
+  margin: 18px 0;
+}
+
+.dashboard-page .dashboard-overview-card {
+  min-height: 122px;
+  padding: 18px;
+  border-radius: 18px;
+}
+
+.dashboard-page .dashboard-overview-card-icon {
+  width: 48px;
+  height: 48px;
+  background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
+  color: var(--ui-accent);
+}
+
+.dashboard-page .dashboard-overview-card strong {
+  letter-spacing: -.03em;
+}
+
+.dashboard-page .storage-insights,
+.dashboard-page .file-explorer,
+.dashboard-page .backup-status-panel,
+.dashboard-page .dashboard-information-grid .category-usage {
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(25, 58, 91, .055);
+}
+
+.dashboard-page .storage-insights-bar {
+  height: 10px;
+  background: var(--ui-border);
+}
+
+.dashboard-page .file-explorer-location {
+  min-height: 48px;
+}
+
+@media (max-width: 900px) {
+  .home-page .hero {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-page .hero-art::after {
+    inset: 8% 2%;
+  }
+
+  .home-page .client-home-heading {
+    min-height: 0;
+    align-items: stretch;
+    padding: 24px;
+  }
+
+  .home-page .client-home-overview article,
+  .home-page .client-home-options a {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .dashboard-page .dashboard-header {
+    align-items: flex-start;
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .dashboard-page .dashboard-overview-card {
+    min-height: 92px;
+    padding: 14px;
+  }
+}
