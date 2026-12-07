@@ -8,24 +8,13 @@ export function animateFileItems(container: HTMLElement | null, keys: string[], 
       if (!selected.has(element.dataset.fileAnimationKey || '') || typeof element.animate !== 'function') continue
       const wasInert = element.inert
       if (phase === 'leave') element.inert = true
-      const capsule = {
-        opacity: 0,
-        transform: 'scale(.86, .65)',
-        borderRadius: '999px',
-        backgroundColor: 'var(--ui-surface-2)',
-        boxShadow: '0 0 0 1px rgba(73, 166, 255, .65), 0 0 26px rgba(73, 166, 255, .55)',
-      }
-      const normal = { opacity: 1, transform: 'scale(1, 1)', boxShadow: '0 0 0 0 rgba(73, 166, 255, 0)' }
-      const glow = {
-        opacity: 1,
-        transform: 'scale(1.025, 1.04)',
-        boxShadow: '0 0 0 1px rgba(73, 166, 255, .65), 0 0 26px rgba(73, 166, 255, .55)',
-      }
+      const faded = { opacity: 0, transform: `translateY(${phase === 'leave' ? '-4px' : '4px'})` }
+      const normal = { opacity: 1, transform: 'translateY(0)' }
       const animation = element.animate(
-        phase === 'leave' ? [normal, glow, capsule] : [capsule, glow, normal],
+        phase === 'leave' ? [normal, faded] : [faded, normal],
         {
-          duration: phase === 'leave' ? 280 : 360,
-          easing: 'cubic-bezier(.2, .8, .2, 1)',
+          duration: phase === 'leave' ? 180 : 220,
+          easing: 'ease-out',
           fill: phase === 'leave' ? 'forwards' : 'none',
         },
       )
