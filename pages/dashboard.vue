@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
+import { animateFileItems } from '~/utils/file-item-animation'
 import { formatSize as formatByteSize } from '~/utils/format-size'
 import type { ShareDuration } from '~/utils/file-sharing'
 import { FILE_CATEGORIES, getFileCategory, type FileCategory } from '~/utils/file-types'
@@ -103,6 +104,7 @@ const folders = ref<CloudFolder[]>([])
 const currentFolder = ref('/')
 const search = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const fileList = ref<HTMLElement | null>(null)
 const uploadMessage = ref('')
 const isUploading = ref(false)
 const uploadProgress = ref<UploadProgress | null>(null)
@@ -345,6 +347,18 @@ async function refreshStorage() {
     }
   })
   files.value = localFiles
+}
+
+async function refreshStorageWithAnimation(leaving: string[] = [], entering: string[] = []) {
+  const exit = animateFileItems(fileList.value, leaving, 'leave')
+  try {
+    await exit.finished
+    await refreshStorage()
+    await nextTick()
+    animateFileItems(fileList.value, entering, 'enter')
+  } finally {
+    exit.cleanup()
+  }
 }
 
 async function refreshSubscription() {
@@ -668,6 +682,7 @@ async function confirmCreateFolder() {
   }
 
   const cleanName = name.replace(/[\\/]/g, '-')
+  const createdPath = normalizePath(`${currentFolder.value === '/' ? '' : currentFolder.value}${cleanName}`)
   if (awsMode.value) {
     try {
       await $fetch('/api/files/folder', {
@@ -676,7 +691,7 @@ async function confirmCreateFolder() {
         body: { folder: currentFolder.value, name: cleanName },
       })
       showFolderModal.value = false
-      await refreshStorage()
+      await refreshStorageWithAnimation([], [`folder:${createdPath}`])
       uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
     } catch (error) {
       uploadMessage.value = t('dash.msg.folderCreateFail')
@@ -700,7 +715,7 @@ async function confirmCreateFolder() {
     parent: currentFolder.value,
     modified: Date.now(),
   })
-  await refreshStorage()
+  await refreshStorageWithAnimation([], [`folder:${normalized}`])
   showFolderModal.value = false
   uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
 }
@@ -813,7 +828,7 @@ async function moveDroppedFiles(event: DragEvent, folder: CloudFolder) {
     if (movedIds.length) {
       selectedFileIds.value = selectedFileIds.value.filter(id => !movedIds.includes(id))
       try {
-        await refreshStorage()
+        await refreshStorageWithAnimation(movedIds.map(id => `file:${id}`))
       } catch (caught) {
         failures.push(serverError(caught, t('dash.msg.storageLoad')))
       }
@@ -965,6 +980,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
   try {
     if (awsMode.value) {
       let added = 0
+      const addedKeys: string[] = []
       const failures: string[] = []
       for (const [index, file] of selectedFiles.entries()) {
         startCurrentFileProgress(file, index, selectedFiles)
@@ -1009,6 +1025,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
             headers: authHeaders(),
             body: { key, uploaded: true },
           })
+          addedKeys.push(`file:${key}`)
           added++
         } catch (caught) {
           const detail = serverError(caught, t('dash.upload.failDefault'))
@@ -1027,7 +1044,7 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
           }
         }
       }
-      await refreshStorage()
+      await refreshStorageWithAnimation([], addedKeys)
       await refreshSubscription()
       if (added) {
         uploadMessage.value = `${tp('dash.upload.doneAws', added)}${failures.length ? ` ${t('dash.upload.failures', { failures: failures.join('; ') })}` : ''}`
@@ -1041,10 +1058,12 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
     }
 
     let added = 0
+    const addedKeys: string[] = []
     for (const [index, file] of selectedFiles.entries()) {
       startCurrentFileProgress(file, index, selectedFiles)
+      const id = crypto.randomUUID()
       await saveRecord('files', {
-        id: crypto.randomUUID(),
+        id,
         name: file.name,
         folder: currentFolder.value,
         size: file.size,
@@ -1052,10 +1071,11 @@ async function uploadFiles(selectedFiles: File[], input?: HTMLInputElement) {
         mime: file.type || 'application/octet-stream',
         blob: file,
       })
+      addedKeys.push(`file:${id}`)
       completeCurrentFileProgress(file)
       added++
     }
-    await refreshStorage()
+    await refreshStorageWithAnimation([], addedKeys)
     uploadMessage.value = tp('dash.upload.doneLocal', added)
   } catch (caught) {
     uploadMessage.value = serverError(caught, t('dash.upload.storageFail'))
@@ -1176,7 +1196,7 @@ async function deleteSelectedFiles() {
     if (deletedIds.size) {
       selectedFileIds.value = selectedFileIds.value.filter(id => !deletedIds.has(id))
       try {
-        await refreshStorage()
+        await refreshStorageWithAnimation([...deletedIds].map(id => `file:${id}`))
         await refreshSubscription()
       } catch (caught) {
         failures.push(t('dash.bulk.listRefresh', { detail: serverError(caught, t('dash.bulk.refreshFail')) }))
@@ -1238,7 +1258,7 @@ async function deleteFile(file: CloudFile) {
       headers: authHeaders(),
       body: { key: file.id },
     })
-    await refreshStorage()
+    await refreshStorageWithAnimation([`file:${file.id}`])
     uploadMessage.value = t('dash.file.deleted', { name: file.name })
     try {
       await refreshSubscription()
@@ -1248,7 +1268,7 @@ async function deleteFile(file: CloudFile) {
     return
   }
   await deleteRecord('files', file.id)
-  await refreshStorage()
+  await refreshStorageWithAnimation([`file:${file.id}`])
   uploadMessage.value = t('dash.file.deleted', { name: file.name })
 }
 
@@ -1264,7 +1284,7 @@ async function deleteFolder(folder: CloudFolder) {
       headers: authHeaders(),
       body: { path: folder.path },
     })
-    await refreshStorage()
+    await refreshStorageWithAnimation([`folder:${folder.path}`])
     uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
     try {
       await refreshSubscription()
@@ -1283,7 +1303,7 @@ async function deleteFolder(folder: CloudFolder) {
 
   for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
   for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
-  await refreshStorage()
+  await refreshStorageWithAnimation([`folder:${folder.path}`])
   uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
 }
 
@@ -1388,7 +1408,10 @@ async function saveManagement() {
       }
     }
 
-    await refreshStorage()
+    const movingFromCurrentFolder = destination !== target.parentFolder
+      && currentCollection.value === 'all'
+      && currentFolder.value === target.parentFolder
+    await refreshStorageWithAnimation(movingFromCurrentFolder ? [`${target.kind}:${target.source}`] : [])
     clearSelection()
     uploadMessage.value = t(target.kind === 'file' ? 'dash.manage.fileUpdated' : 'dash.manage.folderUpdated', { name: target.name })
     closeManagement()
@@ -1785,7 +1808,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <div v-if="isDraggingFiles" class="drop-overlay" aria-live="polite">
           {{ t('dash.drop.overlay') }}
         </div>
-        <div class="files-panel" :class="{ 'files-panel-grid': viewMode === 'grid' }">
+        <div ref="fileList" class="files-panel" :class="{ 'files-panel-grid': viewMode === 'grid' }">
           <div v-if="viewMode === 'list'" class="files-heading">
             <span>{{ t('dash.heading.name') }}</span>
             <span>{{ t('dash.heading.size') }}</span>
@@ -1796,6 +1819,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           <article
             v-for="folder in currentFolders"
             :key="folder.path"
+            :data-file-animation-key="`folder:${folder.path}`"
             class="file-row folder-row"
             :class="{ 'grid-item': viewMode === 'grid', 'is-drop-target': dropTargetFolder === folder.path }"
             @dragenter="handleFolderDragEnter($event, folder)"
@@ -1847,6 +1871,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           <article
             v-for="file in currentFiles"
             :key="file.id"
+            :data-file-animation-key="`file:${file.id}`"
             class="file-row"
             :class="{
               'grid-item': viewMode === 'grid',
