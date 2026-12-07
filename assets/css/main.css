@@ -11892,3 +11892,74 @@ h1, h2, h3, h4, p, li {
     padding: 14px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-page :is(.button, .currency-switch-option, .theme-toggle, .site-account-button, .menu-toggle),
+  .dashboard-page :is(.folder-button, .upload-button, .organization-toggle, .bulk-select-toggle, .bulk-button, .bulk-clear-button, .icon-action-button, .logout-button, .theme-toggle),
+  .dashboard-page .view-mode-control button,
+  .dashboard-page .dashboard-overview-card > :is(a, button) {
+    transition: transform .18s cubic-bezier(.2, .8, .2, 1), background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+
+  .home-page :is(.button, .currency-switch-option, .theme-toggle, .site-account-button, .menu-toggle):active:not(:disabled),
+  .dashboard-page :is(.folder-button, .upload-button, .organization-toggle, .bulk-select-toggle, .bulk-button, .bulk-clear-button, .icon-action-button, .logout-button, .theme-toggle):active:not(:disabled),
+  .dashboard-page .view-mode-control button:active:not(:disabled),
+  .dashboard-page .dashboard-overview-card > :is(a, button):active:not(:disabled) {
+    transform: scale(.96);
+    transition-duration: .08s;
+  }
+
+  .home-page .client-home-options a:active,
+  .home-page .client-home-overview article > a:active,
+  .dashboard-page .dashboard-nav a:active {
+    transform: scale(.98);
+  }
+
+  .dashboard-page :is(.file-search, .file-select-control) {
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+  }
+
+  .dashboard-page :is(.file-search, .file-select-control):focus-within {
+    border-color: var(--ui-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 18%, transparent);
+  }
+
+  .home-page .site-account-popover,
+  .dashboard-page :is(.bulk-toolbar, .upload-progress-panel) {
+    animation: interaction-enter .2s ease-out both;
+  }
+
+  @media (hover: hover) {
+    .dashboard-page .dashboard-overview-card {
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+
+    .dashboard-page .dashboard-overview-card:hover {
+      border-color: color-mix(in srgb, var(--ui-accent) 38%, var(--ui-border));
+      box-shadow: 0 16px 34px rgba(25, 58, 91, .1);
+    }
+
+    .home-page .client-home-options a > .icon-symbol,
+    .dashboard-page .dashboard-nav a > .icon-symbol,
+    .dashboard-page .largest-file > .icon-symbol {
+      transition: transform .2s ease;
+    }
+
+    .home-page .client-home-options a:hover > .icon-symbol,
+    .dashboard-page .dashboard-nav a:hover > .icon-symbol,
+    .dashboard-page .largest-file:hover > .icon-symbol {
+      transform: translateX(3px);
+    }
+  }
+}
+
+@keyframes interaction-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
