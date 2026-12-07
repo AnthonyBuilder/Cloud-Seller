@@ -682,16 +682,15 @@ async function confirmCreateFolder() {
   }
 
   const cleanName = name.replace(/[\\/]/g, '-')
-  const createdPath = normalizePath(`${currentFolder.value === '/' ? '' : currentFolder.value}${cleanName}`)
   if (awsMode.value) {
     try {
-      await $fetch('/api/files/folder', {
+      const result = await $fetch<{ path: string }>('/api/files/folder', {
         method: 'POST',
         headers: authHeaders(),
         body: { folder: currentFolder.value, name: cleanName },
       })
       showFolderModal.value = false
-      await refreshStorageWithAnimation([], [`folder:${createdPath}`])
+      await refreshStorageWithAnimation([], [`folder:${result.path}`])
       uploadMessage.value = t('dash.msg.folderCreated', { name: cleanName })
     } catch (error) {
       uploadMessage.value = t('dash.msg.folderCreateFail')
@@ -828,7 +827,10 @@ async function moveDroppedFiles(event: DragEvent, folder: CloudFolder) {
     if (movedIds.length) {
       selectedFileIds.value = selectedFileIds.value.filter(id => !movedIds.includes(id))
       try {
-        await refreshStorageWithAnimation(movedIds.map(id => `file:${id}`))
+        const leaving = currentCollection.value === 'all'
+          ? targets.filter(file => movedIds.includes(file.id) && file.folder === currentFolder.value).map(file => `file:${file.id}`)
+          : []
+        await refreshStorageWithAnimation(leaving)
       } catch (caught) {
         failures.push(serverError(caught, t('dash.msg.storageLoad')))
       }

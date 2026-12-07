@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getAuthError } from '~/utils/auth-errors'
+import { animateFileItems } from '~/utils/file-item-animation'
 import { formatSize as formatByteSize } from '~/utils/format-size'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
@@ -20,6 +21,7 @@ const items = ref<TrashItem[]>([])
 const retentionDays = ref(30)
 const totalBytes = ref(0)
 const selected = ref<string[]>([])
+const trashList = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const working = ref(false)
 const error = ref('')
@@ -96,7 +98,17 @@ async function run(route: 'restore' | 'remove', body: { keys?: string[]; all?: b
       body,
     })
     notice.value = message(result.restored ?? result.removed ?? 0)
-    await load()
+    const changedCount = result.restored ?? result.removed ?? 0
+    const affectedKeys = body.all ? items.value.map(item => item.key) : body.keys || []
+    const exit = changedCount
+      ? animateFileItems(trashList.value, affectedKeys.map(key => `trash:${key}`), 'leave')
+      : undefined
+    try {
+      await exit?.finished
+      await load()
+    } finally {
+      exit?.cleanup()
+    }
   } catch (caught) {
     handleError(caught, t('dash.trash.actionFail'))
   } finally {
@@ -160,7 +172,7 @@ function emptyTrash() {
           <button class="button button-outline button-small" type="button" :disabled="working" @click="emptyTrash">{{ t('dash.trash.emptyAction') }}</button>
         </div>
 
-        <div class="trash-table-wrap">
+        <div ref="trashList" class="trash-table-wrap">
           <table class="trash-table">
             <thead>
               <tr>
@@ -173,7 +185,11 @@ function emptyTrash() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in items" :key="item.key">
+              <tr
+                v-for="item in items"
+                :key="item.key"
+                :data-file-animation-key="`trash:${item.key}`"
+              >
                 <td><input v-model="selected" type="checkbox" :value="item.key" :aria-label="t('dash.trash.select', { name: item.name })" /></td>
                 <td class="trash-name">{{ item.name }}</td>
                 <td class="trash-path">{{ item.path }}</td>

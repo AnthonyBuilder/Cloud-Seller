@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { isShareableFileKey, isShareDuration } from '../utils/file-sharing.ts'
+import { animateFileItems } from '../utils/file-item-animation.ts'
 import { formatSize } from '../utils/format-size.ts'
 import { summarizeFolders } from '../utils/folder-summary.ts'
 import { addLargestFile } from '../utils/largest-files.ts'
@@ -42,4 +43,52 @@ for (const [name, size] of [['zero', 0], ['one', 1], ['nested/two', 2], ['three'
 }
 assert.deepEqual(largest.map(file => file.size), [6, 5, 4, 3, 2])
 assert.deepEqual(largest.at(-1), { key: `${prefix}nested/two`, name: 'two', folder: '/nested/', size: 2 })
+
+let reducedMotion = false
+globalThis.window = { matchMedia: () => ({ matches: reducedMotion }) }
+const played = []
+function animationItem(key) {
+  return {
+    dataset: { fileAnimationKey: key },
+    inert: false,
+    animate(keyframes, options) {
+      const animation = { onfinish: null, oncancel: null, cancel() { this.oncancel?.() } }
+      played.push({ key, keyframes, options, animation })
+      return animation
+    },
+  }
+}
+const file = animationItem('file:one')
+const other = animationItem('file:two')
+const container = { ownerDocument: { hidden: false }, querySelectorAll: () => [file, other] }
+const exit = animateFileItems(container, ['file:one'], 'leave')
+assert.equal(played.length, 1)
+assert.equal(file.inert, true)
+assert.equal(other.inert, false)
+assert.equal(played[0].options.fill, 'forwards')
+assert.equal(played[0].keyframes[2].borderRadius, '999px')
+assert.match(played[0].keyframes[1].boxShadow, /26px/)
+played[0].animation.onfinish()
+await exit.finished
+exit.cleanup()
+assert.equal(file.inert, false)
+
+const enter = animateFileItems(container, ['file:two'], 'enter')
+assert.equal(played.length, 2)
+assert.equal(other.inert, false)
+assert.equal(played[1].keyframes[0].opacity, 0)
+assert.match(played[1].keyframes[1].boxShadow, /rgba\(73, 166, 255, \.65\)/)
+played[1].animation.oncancel()
+await enter.finished
+
+reducedMotion = true
+await animateFileItems(container, ['file:one'], 'leave').finished
+assert.equal(played.length, 2)
+assert.equal(file.inert, false)
+reducedMotion = false
+container.ownerDocument.hidden = true
+await animateFileItems(container, ['file:one'], 'leave').finished
+assert.equal(played.length, 2)
+delete globalThis.window
+
 console.log('DASHBOARD: ALL TESTS PASSED')

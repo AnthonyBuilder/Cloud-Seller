@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { animateFileItems } from '~/utils/file-item-animation'
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 
 type DesktopBackup = {
@@ -15,10 +16,12 @@ type DesktopBackup = {
 
 const { t } = useT()
 const devices = ref<DesktopBackup[]>([])
+const deviceList = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const syncing = ref(false)
 const error = ref('')
 const deactivatingDeviceId = ref('')
+let hasLoadedDevices = false
 let syncTimer: number | undefined
 
 useHead({ title: 'Backups - Nuvora' })
@@ -51,7 +54,16 @@ async function refreshBackups() {
     const result = await $fetch<{ devices: DesktopBackup[] }>('/api/desktop/status', {
       headers: authHeaders(),
     })
+    const existingIds = new Set(devices.value.map(device => device.deviceId))
+    const enteringIds = hasLoadedDevices
+      ? result.devices.filter(device => !existingIds.has(device.deviceId)).map(device => `device:${device.deviceId}`)
+      : []
     devices.value = result.devices
+    hasLoadedDevices = true
+    if (enteringIds.length) {
+      await nextTick()
+      animateFileItems(deviceList.value, enteringIds, 'enter')
+    }
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
@@ -89,7 +101,13 @@ async function deactivateDevice(device: DesktopBackup) {
       headers: authHeaders(),
       body: { deviceId: device.deviceId },
     })
-    devices.value = devices.value.filter(item => item.deviceId !== device.deviceId)
+    const exit = animateFileItems(deviceList.value, [`device:${device.deviceId}`], 'leave')
+    try {
+      await exit.finished
+      devices.value = devices.value.filter(item => item.deviceId !== device.deviceId)
+    } finally {
+      exit.cleanup()
+    }
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
@@ -163,7 +181,7 @@ onUnmounted(() => {
           <article><span>Último backup</span><strong>{{ lastBackup }}</strong></article>
         </section>
 
-        <section v-if="devices.length" class="backup-manager-list" aria-labelledby="backup-devices-title">
+        <section v-if="devices.length" ref="deviceList" class="backup-manager-list" aria-labelledby="backup-devices-title">
           <div class="backup-manager-list-heading">
             <div>
               <span class="eyebrow">DISPOSITIVOS</span>
@@ -171,7 +189,12 @@ onUnmounted(() => {
             </div>
             <span>{{ devices.length }} dispositivo{{ devices.length === 1 ? '' : 's' }}</span>
           </div>
-          <article v-for="device in devices" :key="device.deviceId" class="backup-manager-device">
+          <article
+            v-for="device in devices"
+            :key="device.deviceId"
+            :data-file-animation-key="`device:${device.deviceId}`"
+            class="backup-manager-device"
+          >
             <div class="backup-manager-device-heading">
               <span class="backup-status-dot" :class="{ active: device.active }"></span>
               <div>
