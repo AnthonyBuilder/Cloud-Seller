@@ -12109,6 +12109,10 @@ h1, h2, h3, h4, p, li {
     display: inline-flex;
   }
 
+  .trash-table thead input {
+    display: none;
+  }
+
   .trash-table,
   .trash-table tbody,
   .trash-table tr,
@@ -12152,6 +12156,19 @@ h1, h2, h3, h4, p, li {
     content: attr(data-label);
     color: var(--ui-muted);
     font-weight: 600;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-sheet {
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-sheet-grid {
+    grid-template-columns: 1fr;
   }
 }
 
