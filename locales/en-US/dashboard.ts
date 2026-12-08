@@ -231,6 +231,8 @@ const messages: Messages = {
   'dash.bulk.trashedFailures.other': '{count} files moved to trash. Failures: {failures}',
   'dash.preview.unavailable': 'The content of this file is not available for preview.',
   'dash.preview.fail': 'Couldn\'t preview this file.',
+  'dash.trash.confirmTitle': 'Move to trash',
+  'dash.trash.confirmAction': 'Move to trash',
   'dash.file.confirmTrash': 'Move "{name}" to trash? You can restore it within 30 days.',
   'dash.file.deleted': 'File "{name}" moved to trash.',
   'dash.folder.confirmTrash': 'Move the folder "{name}" and everything in it to trash? You can restore it within 30 days.',

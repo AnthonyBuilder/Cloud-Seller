@@ -27,6 +27,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'You cannot access this file' })
   }
 
+  await assertVaultAccess(event, user.sub, [key])
+
   const client = createS3Client()
   const bucket = requireS3Bucket()
   const preview = query.preview === 'true'

@@ -24,6 +24,15 @@ export default defineEventHandler(async (event) => {
     continuationToken = response.NextContinuationToken
   } while (continuationToken)
 
+  if (!isVaultUnlocked(event, user.sub)) {
+    const hidden = new Set((await loadMeta(user.sub)).vaultKeys)
+    if (hidden.size) {
+      for (let index = objects.length - 1; index >= 0; index--) {
+        if (hidden.has(objects[index].Key || '')) objects.splice(index, 1)
+      }
+    }
+  }
+
   if (allFiles) {
     const files = objects
       .filter(item => item.Key && !item.Key.endsWith('/'))

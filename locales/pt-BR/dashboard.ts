@@ -231,6 +231,8 @@ const messages: Messages = {
   'dash.bulk.trashedFailures.other': '{count} arquivo(s) movido(s) para a lixeira. Falhas: {failures}',
   'dash.preview.unavailable': 'O conteúdo deste arquivo não está disponível para visualização.',
   'dash.preview.fail': 'Não foi possível visualizar este arquivo.',
+  'dash.trash.confirmTitle': 'Mover para a lixeira',
+  'dash.trash.confirmAction': 'Mover para a lixeira',
   'dash.file.confirmTrash': 'Mover "{name}" para a lixeira? Você poderá restaurar em até 30 dias.',
   'dash.file.deleted': 'Arquivo "{name}" excluído.',
   'dash.folder.confirmTrash': 'Mover a pasta "{name}" e todo o conteúdo nela para a lixeira? Você poderá restaurar em até 30 dias.',

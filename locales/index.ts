@@ -7,6 +7,7 @@ import ptBRAuth from './pt-BR/auth'
 import ptBRBilling from './pt-BR/billing'
 import ptBRDashboard from './pt-BR/dashboard'
 import ptBRLegal from './pt-BR/legal'
+import ptBRExtras from './pt-BR/extras'
 
 import enUSCommon from './en-US/common'
 import enUSMarketing from './en-US/marketing'
@@ -14,6 +15,7 @@ import enUSAuth from './en-US/auth'
 import enUSBilling from './en-US/billing'
 import enUSDashboard from './en-US/dashboard'
 import enUSLegal from './en-US/legal'
+import enUSExtras from './en-US/extras'
 
 import enGBCommon from './en-GB/common'
 import enGBMarketing from './en-GB/marketing'
@@ -23,11 +25,11 @@ import enGBDashboard from './en-GB/dashboard'
 import enGBLegal from './en-GB/legal'
 
 const ptBR: Messages = {
-  ...ptBRCommon, ...ptBRMarketing, ...ptBRAuth, ...ptBRBilling, ...ptBRDashboard, ...ptBRLegal,
+  ...ptBRCommon, ...ptBRMarketing, ...ptBRAuth, ...ptBRBilling, ...ptBRDashboard, ...ptBRLegal, ...ptBRExtras,
 }
 
 const enUS: Messages = {
-  ...enUSCommon, ...enUSMarketing, ...enUSAuth, ...enUSBilling, ...enUSDashboard, ...enUSLegal,
+  ...enUSCommon, ...enUSMarketing, ...enUSAuth, ...enUSBilling, ...enUSDashboard, ...enUSLegal, ...enUSExtras,
 }
 
 // Inglês europeu = inglês dos EUA + ajustes (grafia britânica, EUR, IVA, datas).

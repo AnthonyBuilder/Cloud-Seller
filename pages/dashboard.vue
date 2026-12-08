@@ -155,6 +155,8 @@ const dropTargetFolder = ref<string | null>(null)
 const movingDroppedFiles = ref(false)
 const bulkActionRunning = ref(false)
 const bulkProgress = ref('')
+const trashDialog = ref<HTMLDialogElement | null>(null)
+const trashConfirmation = ref<{ message: string; resolve: (confirmed: boolean) => void } | null>(null)
 const managementTarget = ref<ManagementTarget | null>(null)
 const managementMode = ref<'rename' | 'move'>('rename')
 const managementName = ref('')
@@ -167,12 +169,25 @@ const shareUrl = ref('')
 const shareError = ref('')
 const shareCopied = ref(false)
 const shareLoading = ref(false)
+const shareMaxDownloads = ref(0)
+const extras = useFileExtras()
+const showVault = ref(false)
+const showDuplicates = ref(false)
+const tagsFile = ref<CloudFile | null>(null)
+const versionsFile = ref<CloudFile | null>(null)
+const tagFilter = ref('')
+const vaultKeySet = computed(() => new Set(extras.vault.value.keys))
+const tagById = computed(() => new Map(extras.tagDefs.value.map(tag => [tag.id, tag])))
+
+function fileTags(file: CloudFile) {
+  return (extras.tags.value[file.id] || []).flatMap(id => tagById.value.get(id) ?? [])
+}
 let db: IDBDatabase | null = null
 let trialExpiryTimer: number | undefined
 let desktopBackupSyncTimer: number | undefined
 
 function authHeaders() {
-  return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
+  return extras.headers()
 }
 
 function favoriteStorageKey() {
@@ -434,6 +449,7 @@ const currentFiles = computed(() => {
     .filter(file => typeFilter.value === 'all' || getFileCategory(file.name) === typeFilter.value)
     .filter(file => currentCollection.value !== 'recent' || file.modified >= recentAfter)
     .filter(file => currentCollection.value !== 'favorites' || favoriteFileIds.value.includes(file.id))
+    .filter(file => !tagFilter.value || (extras.tags.value[file.id] || []).includes(tagFilter.value))
     .sort((a, b) => {
       const [sortKey, sortDirection] = sortOption.value.split('-')
       const comparison = sortKey === 'name'
@@ -585,6 +601,7 @@ onMounted(async () => {
       return
     }
     await refreshStorage()
+    void extras.loadMeta().catch(() => {})
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
@@ -594,6 +611,28 @@ onMounted(async () => {
     uploadMessage.value = t('dash.msg.storageLoad')
   }
 })
+
+async function reloadAfterExtras() {
+  try {
+    await refreshStorage()
+    await extras.loadMeta()
+  } catch (caught) {
+    uploadMessage.value = serverError(caught, t('dash.msg.storageLoad'))
+  }
+}
+
+async function toggleVaultFile(file: CloudFile) {
+  if (!extras.vault.value.unlocked) {
+    showVault.value = true
+    return
+  }
+  try {
+    await extras.setVaultFiles([file.id], vaultKeySet.value.has(file.id) ? 'remove' : 'add')
+    await refreshStorage()
+  } catch (caught) {
+    uploadMessage.value = serverError(caught, t('extra.vault.failed'))
+  }
+}
 
 function onMobileUpload() { if (!uploadBlocked.value && !isUploading.value) fileInput.value?.click() }
 function onMobileNewFolder() { void createFolder() }
@@ -605,6 +644,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  trashConfirmation.value?.resolve(false)
+  trashConfirmation.value = null
   window.removeEventListener('nuvora:upload', onMobileUpload)
   window.removeEventListener('nuvora:new-folder', onMobileNewFolder)
   if (desktopBackupSyncTimer !== undefined) {
@@ -657,6 +698,7 @@ async function openLargestFile(file: { folder: string; name: string }) {
 function openShare(file: CloudFile) {
   shareFileItem.value = file
   shareDuration.value = 86400
+  shareMaxDownloads.value = 0
   shareUrl.value = ''
   shareError.value = ''
   shareCopied.value = false
@@ -673,7 +715,11 @@ async function createShareLink() {
     const result = await $fetch<{ url: string }>('/api/files/share', {
       method: 'POST',
       headers: authHeaders(),
-      body: { key: file.id, expiresIn: shareDuration.value },
+      body: {
+        key: file.id,
+        expiresIn: shareDuration.value,
+        ...(shareMaxDownloads.value ? { maxDownloads: shareMaxDownloads.value } : {}),
+      },
     })
     if (shareFileItem.value === file) shareUrl.value = result.url
   } catch (caught) {
@@ -1204,6 +1250,33 @@ async function downloadSelectedFiles() {
   }
 }
 
+async function confirmTrash(message: string): Promise<boolean> {
+  if (trashConfirmation.value) return false
+  const dialog = trashDialog.value
+  if (!dialog) throw new Error('Trash confirmation dialog is unavailable')
+
+  const result = new Promise<boolean>(resolve => {
+    trashConfirmation.value = { message, resolve }
+  })
+  await nextTick()
+  if (trashConfirmation.value) {
+    try {
+      dialog.returnValue = ''
+      dialog.showModal()
+    } catch (error) {
+      trashConfirmation.value = null
+      throw error
+    }
+  }
+  return result
+}
+
+function finishTrashConfirmation() {
+  const confirmation = trashConfirmation.value
+  trashConfirmation.value = null
+  confirmation?.resolve(trashDialog.value?.returnValue === 'confirm')
+}
+
 async function deleteSelectedFiles() {
   const targets = [...selectedFiles.value]
   if (!targets.length || bulkActionRunning.value) return
@@ -1211,7 +1284,11 @@ async function deleteSelectedFiles() {
     uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(tp('dash.bulk.confirm', targets.length))) return
+  if (!await confirmTrash(tp('dash.bulk.confirm', targets.length))) return
+  if (readOnlyStorage.value || bulkActionRunning.value) {
+    if (readOnlyStorage.value) uploadMessage.value = t('dash.msg.readOnly')
+    return
+  }
 
   bulkActionRunning.value = true
   const deletedIds = new Set<string>()
@@ -1292,7 +1369,11 @@ async function deleteFile(file: CloudFile) {
     uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(t('dash.file.confirmTrash', { name: file.name }))) return
+  if (!await confirmTrash(t('dash.file.confirmTrash', { name: file.name }))) return
+  if (readOnlyStorage.value) {
+    uploadMessage.value = t('dash.msg.readOnly')
+    return
+  }
   if (awsMode.value) {
     await $fetch('/api/files/delete', {
       method: 'DELETE',
@@ -1318,7 +1399,11 @@ async function deleteFolder(folder: CloudFolder) {
     uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (!window.confirm(t('dash.folder.confirmTrash', { name: folder.name }))) return
+  if (!await confirmTrash(t('dash.folder.confirmTrash', { name: folder.name }))) return
+  if (readOnlyStorage.value) {
+    uploadMessage.value = t('dash.msg.readOnly')
+    return
+  }
   if (awsMode.value) {
     await $fetch('/api/files/folder', {
       method: 'DELETE',
@@ -1710,6 +1795,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </ul>
         </div>
         <div class="dashboard-actions">
+          <template v-if="awsMode">
+            <button class="folder-button" type="button" @click="showVault = true">
+              <IconSymbol name="shield" /> {{ t('extra.toolbar.vault') }}
+            </button>
+            <button class="folder-button" type="button" @click="showDuplicates = true">
+              <IconSymbol name="archive" /> {{ t('extra.toolbar.dupes') }}
+            </button>
+          </template>
           <button class="folder-button" type="button" @click="createFolder"><IconSymbol name="plus" /> {{ t('dash.newFolder') }}</button>
           <button
             class="upload-button"
@@ -1885,6 +1978,19 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           {{ t('dash.drop.overlay') }}
         </div>
         <div ref="fileList" class="files-panel" :class="{ 'files-panel-grid': viewMode === 'grid' }">
+          <div v-if="extras.tagDefs.value.length" class="tag-filter-bar" role="toolbar" :aria-label="t('extra.file.tags')">
+            <button type="button" class="tag-chip" :class="{ selected: !tagFilter }" @click="tagFilter = ''">{{ t('extra.toolbar.allTags') }}</button>
+            <button
+              v-for="tag in extras.tagDefs.value"
+              :key="tag.id"
+              type="button"
+              class="tag-chip"
+              :class="{ selected: tagFilter === tag.id }"
+              :style="{ '--tag-color': tag.color }"
+              :aria-pressed="tagFilter === tag.id"
+              @click="tagFilter = tagFilter === tag.id ? '' : tag.id"
+            >{{ tag.name }}</button>
+          </div>
           <div v-if="viewMode === 'list'" class="files-heading">
             <span>{{ t('dash.heading.name') }}</span>
             <span>{{ t('dash.heading.size') }}</span>
@@ -1991,6 +2097,10 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
                   @click="startManagement(file, 'file', 'rename')"
                 >{{ file.name }}</button>
                 <small v-if="isFavorite(file)" class="favorite-label"><IconSymbol name="star" /> {{ t('dash.file.favoriteLabel') }}</small>
+                <small v-if="vaultKeySet.has(file.id)" class="favorite-label"><IconSymbol name="shield" /> {{ t('extra.file.vaultLabel') }}</small>
+                <span v-if="fileTags(file).length" class="file-tags">
+                  <span v-for="tag in fileTags(file)" :key="tag.id" class="tag-chip small selected" :style="{ '--tag-color': tag.color }">{{ tag.name }}</span>
+                </span>
               </span>
             </div>
             <span class="file-size">{{ formatSize(file.size) }}</span>
@@ -2039,6 +2149,18 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
               </button>
               <button class="icon-action-button download-button" type="button" :aria-label="t('dash.file.downloadAria', { name: file.name })" :title="t('dash.file.download')" @click="downloadFile(file)"><IconSymbol name="download" /></button>
               <button v-if="awsMode" class="icon-action-button" type="button" :aria-label="t('dash.share.aria', { name: file.name })" :title="t('dash.share.button')" @click="openShare(file)"><IconSymbol name="share" /></button>
+              <template v-if="awsMode">
+                <button class="icon-action-button" type="button" :title="t('extra.file.tags')" :aria-label="`${t('extra.file.tags')}: ${file.name}`" @click="tagsFile = file"><IconSymbol name="filter" /></button>
+                <button class="icon-action-button" type="button" :title="t('extra.file.versions')" :aria-label="`${t('extra.file.versions')}: ${file.name}`" @click="versionsFile = file"><IconSymbol name="clock" /></button>
+                <button
+                  class="icon-action-button"
+                  :class="{ 'is-favorite': vaultKeySet.has(file.id) }"
+                  type="button"
+                  :title="vaultKeySet.has(file.id) ? t('extra.file.removeVault') : t('extra.file.addVault')"
+                  :aria-label="`${vaultKeySet.has(file.id) ? t('extra.file.removeVault') : t('extra.file.addVault')}: ${file.name}`"
+                  @click="toggleVaultFile(file)"
+                ><IconSymbol name="shield" /></button>
+              </template>
               <button class="icon-action-button delete-button" type="button" :disabled="readOnlyStorage" :aria-label="t('dash.file.deleteAria', { name: file.name })" :title="t('dash.file.delete')" @click="deleteFile(file)"><IconSymbol name="trash" /></button>
             </div>
           </article>
@@ -2137,6 +2259,21 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
       </div>
     </section>
 
+    <dialog
+      ref="trashDialog"
+      class="folder-modal trash-confirmation"
+      aria-labelledby="trash-confirmation-title"
+      aria-describedby="trash-confirmation-message"
+      @close="finishTrashConfirmation"
+    >
+      <h2 id="trash-confirmation-title">{{ t('dash.trash.confirmTitle') }}</h2>
+      <p id="trash-confirmation-message">{{ trashConfirmation?.message }}</p>
+      <div class="folder-modal-actions">
+        <button type="button" class="folder-button" autofocus @click="trashDialog?.close()">{{ t('dash.modal.cancel') }}</button>
+        <button type="button" class="upload-button" @click="trashDialog?.close('confirm')">{{ t('dash.trash.confirmAction') }}</button>
+      </div>
+    </dialog>
+
     <div v-if="shareFileItem" class="folder-modal-backdrop" role="presentation" @click.self="shareFileItem = null">
       <form class="folder-modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" @submit.prevent="createShareLink" @keydown.esc.stop="shareFileItem = null">
         <span class="eyebrow">{{ t('dash.share.eyebrow') }}</span>
@@ -2149,6 +2286,14 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             <option :value="3600">{{ t('dash.share.hour') }}</option>
             <option :value="86400">{{ t('dash.share.day') }}</option>
             <option :value="604800">{{ t('dash.share.week') }}</option>
+          </select>
+        </label>
+        <label class="modal-field">
+          <span>{{ t('extra.share.limit') }}</span>
+          <select v-model.number="shareMaxDownloads" :disabled="shareLoading" @change="shareUrl = ''; shareCopied = false">
+            <option :value="0">{{ t('extra.share.unlimited') }}</option>
+            <option :value="1">{{ t('extra.share.once') }}</option>
+            <option v-for="count in [3, 5, 10]" :key="count" :value="count">{{ t('extra.share.n', { count }) }}</option>
           </select>
         </label>
         <label v-if="shareUrl" class="modal-field share-link-field">
@@ -2166,6 +2311,11 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         </div>
       </form>
     </div>
+
+    <VaultModal v-if="showVault" @close="showVault = false" @changed="reloadAfterExtras" />
+    <DuplicatesModal v-if="showDuplicates" :read-only="readOnlyStorage" @close="showDuplicates = false" @changed="reloadAfterExtras" />
+    <TagsModal v-if="tagsFile" :file-key="tagsFile.id" :file-name="tagsFile.name" @close="tagsFile = null" />
+    <VersionsModal v-if="versionsFile" :file-key="versionsFile.id" :file-name="versionsFile.name" :read-only="readOnlyStorage" @close="versionsFile = null" @restored="reloadAfterExtras" />
 
     <div v-if="showFolderModal" class="folder-modal-backdrop" role="presentation" @click.self="showFolderModal = false">
       <form class="folder-modal" @submit.prevent="confirmCreateFolder">
