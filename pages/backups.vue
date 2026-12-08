@@ -21,6 +21,8 @@ const loading = ref(true)
 const syncing = ref(false)
 const error = ref('')
 const deactivatingDeviceId = ref('')
+const deactivateDialog = ref<HTMLDialogElement | null>(null)
+const pendingDevice = ref<DesktopBackup | null>(null)
 let hasLoadedDevices = false
 let syncTimer: number | undefined
 
@@ -85,14 +87,36 @@ async function refreshBackups() {
   }
 }
 
-async function deactivateDevice(device: DesktopBackup) {
-  if (!device.active) {
-    const confirmed = window.confirm(`Desativar o computador "${device.deviceName}"? O dispositivo deixará de aparecer nesta página.`)
-    if (!confirmed) return
-  } else {
+async function requestDeactivation(device: DesktopBackup) {
+  if (device.active || deactivatingDeviceId.value || pendingDevice.value) return
+  pendingDevice.value = device
+  await nextTick()
+  if (!pendingDevice.value) return
+  try {
+    if (!deactivateDialog.value) throw new Error('Deactivation dialog is unavailable')
+    deactivateDialog.value.returnValue = ''
+    deactivateDialog.value.showModal()
+  } catch {
+    pendingDevice.value = null
+    error.value = t('dash.backup.confirmUnavailable')
+  }
+}
+
+function finishDeactivation() {
+  const pending = pendingDevice.value
+  const confirmed = deactivateDialog.value?.returnValue === 'confirm'
+  pendingDevice.value = null
+  if (!pending || !confirmed) return
+
+  const current = devices.value.find(device => device.deviceId === pending.deviceId)
+  if (!current || current.active) {
+    error.value = t('dash.backup.deactivateUnavailable')
     return
   }
+  void deactivateDevice(current)
+}
 
+async function deactivateDevice(device: DesktopBackup) {
   deactivatingDeviceId.value = device.deviceId
   error.value = ''
   try {
@@ -137,6 +161,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  pendingDevice.value = null
   if (syncTimer !== undefined) window.clearInterval(syncTimer)
 })
 </script>
@@ -211,8 +236,8 @@ onUnmounted(() => {
                 v-if="!device.active"
                 class="backup-device-deactivate"
                 type="button"
-                :disabled="deactivatingDeviceId === device.deviceId"
-                @click="deactivateDevice(device)"
+                :disabled="Boolean(deactivatingDeviceId)"
+                @click="requestDeactivation(device)"
               >
                 {{ deactivatingDeviceId === device.deviceId ? 'Desativando…' : 'Desativar' }}
               </button>
@@ -241,5 +266,20 @@ onUnmounted(() => {
         </section>
       </template>
     </section>
+
+    <dialog
+      ref="deactivateDialog"
+      class="folder-modal backup-confirmation"
+      aria-labelledby="backup-deactivate-title"
+      aria-describedby="backup-deactivate-message"
+      @close="finishDeactivation"
+    >
+      <h2 id="backup-deactivate-title">{{ t('dash.backup.deactivateTitle') }}</h2>
+      <p id="backup-deactivate-message">{{ t('dash.backup.deactivateConfirm', { name: pendingDevice?.deviceName || '' }) }}</p>
+      <div class="folder-modal-actions">
+        <button type="button" class="folder-button" autofocus @click="deactivateDialog?.close()">{{ t('dash.modal.cancel') }}</button>
+        <button type="button" class="upload-button" @click="deactivateDialog?.close('confirm')">{{ t('dash.backup.deactivateAction') }}</button>
+      </div>
+    </dialog>
   </main>
 </template>

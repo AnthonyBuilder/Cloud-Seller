@@ -2336,21 +2336,25 @@ h1 span,
   margin-top: 8px;
 }
 
-.trash-confirmation {
+.trash-confirmation,
+.backup-confirmation {
   width: min(390px, calc(100% - 40px));
   margin: auto;
 }
 
-.trash-confirmation:not([open]) {
+.trash-confirmation:not([open]),
+.backup-confirmation:not([open]) {
   display: none;
 }
 
-.trash-confirmation::backdrop {
+.trash-confirmation::backdrop,
+.backup-confirmation::backdrop {
   background: rgba(10, 23, 39, .58);
   backdrop-filter: blur(4px);
 }
 
-.trash-confirmation p {
+.trash-confirmation p,
+.backup-confirmation p {
   margin: 0;
   overflow-wrap: anywhere;
 }
