@@ -197,6 +197,7 @@ function logout() {
       <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
       <span>nuvora<span class="brand-dot">.</span></span>
     </NuxtLink>
+    <NuxtLink class="panel-return-link" to="/dashboard"><IconSymbol name="arrow-right" /> {{ t('dash.trash.back') }}</NuxtLink>
 
     <section class="auth-card account-card" aria-labelledby="account-title">
       <div class="account-profile-header">

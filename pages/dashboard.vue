@@ -104,6 +104,7 @@ const folders = ref<CloudFolder[]>([])
 const currentFolder = ref('/')
 const search = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const uploadButton = ref<HTMLButtonElement | null>(null)
 const fileList = ref<HTMLElement | null>(null)
 const uploadMessage = ref('')
 const isUploading = ref(false)
@@ -602,6 +603,19 @@ onMounted(async () => {
     }
     await refreshStorage()
     void extras.loadMeta().catch(() => {})
+    const action = route.query.action
+    if (action === 'upload' || action === 'new-folder') {
+      const query = { ...route.query }
+      delete query.action
+      await navigateTo({ path: '/dashboard', query }, { replace: true })
+      if (action === 'new-folder') {
+        await createFolder()
+      } else {
+        uploadMessage.value = uploadBlocked.value ? t('dash.upload.blockedTitle') : t('dash.upload.chooseFiles')
+        await nextTick()
+        uploadButton.value?.focus()
+      }
+    }
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()
@@ -634,13 +648,16 @@ async function toggleVaultFile(file: CloudFile) {
   }
 }
 
-function onMobileUpload() { if (!uploadBlocked.value && !isUploading.value) fileInput.value?.click() }
+function onMobileUpload() {
+  if (uploadBlocked.value) uploadMessage.value = t('dash.upload.blockedTitle')
+  else if (isUploading.value) uploadMessage.value = t('dash.upload.sending')
+  else fileInput.value?.click()
+}
 function onMobileNewFolder() { void createFolder() }
 
 onMounted(() => {
   window.addEventListener('nuvora:upload', onMobileUpload)
   window.addEventListener('nuvora:new-folder', onMobileNewFolder)
-  if (useRoute().query.upload) setTimeout(onMobileUpload, 600)
 })
 
 onUnmounted(() => {
@@ -1374,24 +1391,28 @@ async function deleteFile(file: CloudFile) {
     uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (awsMode.value) {
-    await $fetch('/api/files/delete', {
-      method: 'DELETE',
-      headers: authHeaders(),
-      body: { key: file.id },
-    })
+  try {
+    if (awsMode.value) {
+      await $fetch('/api/files/delete', {
+        method: 'DELETE',
+        headers: authHeaders(),
+        body: { key: file.id },
+      })
+      await refreshStorageWithAnimation([`file:${file.id}`])
+      uploadMessage.value = t('dash.file.deleted', { name: file.name })
+      try {
+        await refreshSubscription()
+      } catch (caught) {
+        uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
+      }
+      return
+    }
+    await deleteRecord('files', file.id)
     await refreshStorageWithAnimation([`file:${file.id}`])
     uploadMessage.value = t('dash.file.deleted', { name: file.name })
-    try {
-      await refreshSubscription()
-    } catch (caught) {
-      uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
-    }
-    return
+  } catch (caught) {
+    uploadMessage.value = serverError(caught, t('dash.file.deleteFailed'))
   }
-  await deleteRecord('files', file.id)
-  await refreshStorageWithAnimation([`file:${file.id}`])
-  uploadMessage.value = t('dash.file.deleted', { name: file.name })
 }
 
 async function deleteFolder(folder: CloudFolder) {
@@ -1404,33 +1425,37 @@ async function deleteFolder(folder: CloudFolder) {
     uploadMessage.value = t('dash.msg.readOnly')
     return
   }
-  if (awsMode.value) {
-    await $fetch('/api/files/folder', {
-      method: 'DELETE',
-      headers: authHeaders(),
-      body: { path: folder.path },
-    })
+  try {
+    if (awsMode.value) {
+      await $fetch('/api/files/folder', {
+        method: 'DELETE',
+        headers: authHeaders(),
+        body: { path: folder.path },
+      })
+      await refreshStorageWithAnimation([`folder:${folder.path}`])
+      uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
+      try {
+        await refreshSubscription()
+      } catch (caught) {
+        uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
+      }
+      return
+    }
+
+    const descendantFolders = folders.value.filter(item =>
+      item.path.startsWith(folder.path)
+    )
+    const descendantFiles = files.value.filter(item =>
+      item.folder === folder.path || item.folder.startsWith(folder.path)
+    )
+
+    for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
+    for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
     await refreshStorageWithAnimation([`folder:${folder.path}`])
     uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
-    try {
-      await refreshSubscription()
-    } catch (caught) {
-      uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
-    }
-    return
+  } catch (caught) {
+    uploadMessage.value = serverError(caught, t('dash.folder.deleteFailed'))
   }
-
-  const descendantFolders = folders.value.filter(item =>
-    item.path.startsWith(folder.path)
-  )
-  const descendantFiles = files.value.filter(item =>
-    item.folder === folder.path || item.folder.startsWith(folder.path)
-  )
-
-  for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
-  for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
-  await refreshStorageWithAnimation([`folder:${folder.path}`])
-  uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
 }
 
 function startManagement(target: CloudFile, kind: 'file', mode: 'rename' | 'move'): void
@@ -1621,14 +1646,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <span>nuvora<span class="brand-dot">.</span></span>
       </a>
 
-      <nav class="dashboard-nav" :aria-label="t('dash.nav.aria')">
-        <NuxtLink to="/dashboard" :class="{ active: currentCollection === 'all' }"><IconSymbol name="grid" /> {{ t('dash.nav.files') }}</NuxtLink>
-        <NuxtLink to="/dashboard?view=recent" :class="{ active: currentCollection === 'recent' }"><IconSymbol name="clock" /> {{ t('dash.nav.recent') }}</NuxtLink>
-        <NuxtLink to="/favoritos" :class="{ active: route.path === '/favoritos' }"><IconSymbol name="star" /> {{ t('dash.nav.favorites') }}</NuxtLink>
-        <NuxtLink to="/trash"><IconSymbol name="trash" /> {{ t('dash.nav.trash') }}</NuxtLink>
-        <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> {{ t('dash.nav.backup') }}</NuxtLink>
-        <NuxtLink to="/conta"><IconSymbol name="user" /> {{ t('dash.nav.account') }}</NuxtLink>
-      </nav>
+      <DashboardNav />
 
       <div class="storage-summary">
         <span>{{ t('dash.storage.title') }}</span>
@@ -1762,10 +1780,12 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
             v-model="search"
             type="search"
             role="combobox"
-            :aria-expanded="searchOpen && searchResults.length > 0"
+            :aria-label="currentCollection === 'all' ? t('dash.search.inFolder') : t('dash.search.placeholder')"
+            :aria-expanded="searchOpen && Boolean(search.trim())"
             aria-controls="search-results"
+            :aria-activedescendant="searchOpen && search.trim() && searchResults.length ? `search-result-${searchActive}` : undefined"
             autocomplete="off"
-            :placeholder="t('dash.search.placeholder')"
+            :placeholder="currentCollection === 'all' ? t('dash.search.inFolder') : t('dash.search.placeholder')"
             @focus="searchOpen = true"
             @blur="searchOpen = false"
             @keydown.down.prevent="moveSearchActive(1)"
@@ -1779,6 +1799,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           <li
             v-for="(result, index) in searchResults"
             :key="result.key"
+            :id="`search-result-${index}`"
             role="option"
             :aria-selected="index === searchActive"
             :class="{ active: index === searchActive }"
@@ -1805,6 +1826,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
           </template>
           <button class="folder-button" type="button" @click="createFolder"><IconSymbol name="plus" /> {{ t('dash.newFolder') }}</button>
           <button
+            ref="uploadButton"
             class="upload-button"
             type="button"
             :disabled="uploadBlocked || isUploading"
@@ -1924,7 +1946,7 @@ function categoryIconName(category: FileCategory): 'photo' | 'pdf' | 'spreadshee
         <span v-if="bulkProgress" class="bulk-progress" aria-live="polite">{{ bulkProgress }}</span>
       </div>
 
-      <p v-if="uploadMessage" class="upload-message">{{ uploadMessage }}</p>
+      <p v-if="uploadMessage" class="upload-message" role="status">{{ uploadMessage }}</p>
       <section
         v-if="uploadProgress"
         class="upload-progress-panel"

@@ -166,6 +166,7 @@ function emptyTrash() {
 
       <template v-else>
         <div class="trash-actions">
+          <button class="button button-outline button-small trash-select-mobile" type="button" :disabled="working" :aria-pressed="allSelected" @click="toggleAll">{{ allSelected ? t('dash.select.none') : t('dash.trash.selectAll') }}</button>
           <button class="button button-primary button-small" type="button" :disabled="working || !selected.length" @click="restoreSelected">{{ t('dash.trash.restoreSelected') }}</button>
           <button class="button button-outline button-small" type="button" :disabled="working || !selected.length" @click="removeSelected">{{ t('dash.trash.removeSelected') }}</button>
           <button class="button button-outline button-small" type="button" :disabled="working" @click="restoreAll">{{ t('dash.trash.restoreAll') }}</button>
@@ -190,12 +191,12 @@ function emptyTrash() {
                 :key="item.key"
                 :data-file-animation-key="`trash:${item.key}`"
               >
-                <td><input v-model="selected" type="checkbox" :value="item.key" :aria-label="t('dash.trash.select', { name: item.name })" /></td>
+                <td :data-label="t('dash.trash.select', { name: item.name })"><input v-model="selected" type="checkbox" :value="item.key" :aria-label="t('dash.trash.select', { name: item.name })" /></td>
                 <td class="trash-name">{{ item.name }}</td>
-                <td class="trash-path">{{ item.path }}</td>
-                <td>{{ formatSize(item.size) }}</td>
-                <td>{{ formatDate(item.deletedAt) }}</td>
-                <td>{{ daysLeft(item.expiresAt) }}</td>
+                <td class="trash-path" :data-label="t('dash.trash.col.origin')">{{ item.path }}</td>
+                <td :data-label="t('dash.trash.col.size')">{{ formatSize(item.size) }}</td>
+                <td :data-label="t('dash.trash.col.deleted')">{{ formatDate(item.deletedAt) }}</td>
+                <td :data-label="t('dash.trash.col.expires')">{{ daysLeft(item.expiresAt) }}</td>
               </tr>
             </tbody>
           </table>

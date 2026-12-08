@@ -13,7 +13,7 @@ type CloudFile = {
   blob?: Blob
 }
 
-const { t } = useT()
+const { t, tp, locale } = useT()
 const files = ref<CloudFile[]>([])
 const favoriteIds = ref<string[]>([])
 const search = ref('')
@@ -21,8 +21,9 @@ const loading = ref(true)
 const error = ref('')
 const viewMode = ref<'list' | 'grid'>('list')
 const selectedIds = ref<string[]>([])
+const downloading = ref(false)
 
-useHead({ title: 'Favoritos - Nuvora' })
+useHead({ title: computed(() => t('dash.favorites.title')) })
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('cloud-seller-id-token')}` }
@@ -57,11 +58,11 @@ function fileCategory(file: CloudFile): FileCategory {
 }
 
 function formatSize(bytes: number) {
-  return formatByteSize(bytes, 'pt-BR')
+  return formatByteSize(bytes, locale.value)
 }
 
 function formatDate(modified: number) {
-  return new Date(modified).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  return Number.isNaN(modified) ? '—' : new Date(modified).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 }
 
 function categoryIcon(category: FileCategory) {
@@ -80,9 +81,8 @@ async function refreshFavorites() {
   loadFavoriteIds()
   try {
     const result = await $fetch<{
-      folders: Array<{ path: string; name: string; parent: string }>
-      files: Array<{ key: string; name: string; folder: string; size: number; modified: number; type: string }>
-    }>('/api/files/list', { headers: authHeaders() })
+      files: Array<{ key: string; name: string; folder: string; size: number; modified: string }>
+    }>('/api/files/list', { headers: authHeaders(), query: { all: 'true' } })
     files.value = result.files
       .filter(file => favoriteIds.value.includes(file.key))
       .map(file => ({
@@ -90,8 +90,8 @@ async function refreshFavorites() {
         name: file.name,
         folder: file.folder,
         size: file.size,
-        modified: file.modified,
-        mime: file.type,
+        modified: Date.parse(file.modified),
+        mime: '',
       }))
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
@@ -99,7 +99,7 @@ async function refreshFavorites() {
       await navigateTo('/login?reauth=1')
       return
     }
-    error.value = 'Não foi possível carregar os favoritos.'
+    error.value = t('dash.favorites.loadFail')
   } finally {
     loading.value = false
   }
@@ -118,16 +118,28 @@ async function downloadFile(file: CloudFile) {
       query: { key: file.id },
       headers: authHeaders(),
     })
-    window.open(result.url, '_blank', 'noopener,noreferrer')
+    const link = document.createElement('a')
+    link.href = result.url
+    link.download = file.name
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   } catch {
-    error.value = 'Não foi possível baixar este arquivo.'
+    error.value = t('dash.download.fail')
   }
 }
 
 async function downloadSelected() {
-  for (const id of selectedIds.value) {
-    const file = files.value.find(item => item.id === id)
-    if (file) await downloadFile(file)
+  if (downloading.value) return
+  downloading.value = true
+  try {
+    for (const id of selectedIds.value) {
+      const file = files.value.find(item => item.id === id)
+      if (file) await downloadFile(file)
+    }
+  } finally {
+    downloading.value = false
   }
 }
 
@@ -137,6 +149,8 @@ const filteredFiles = computed(() => {
     ? files.value.filter(file => file.name.toLowerCase().includes(term))
     : files.value
 })
+
+watch(search, () => { selectedIds.value = [] })
 
 onMounted(async () => {
   const idToken = localStorage.getItem('cloud-seller-id-token')
@@ -152,26 +166,19 @@ onMounted(async () => {
 <template>
   <main class="dashboard-page favorites-page">
     <aside class="dashboard-sidebar">
-      <NuxtLink class="brand" to="/dashboard" aria-label="Voltar ao dashboard">
+      <NuxtLink class="brand" to="/dashboard" :aria-label="t('dash.trash.brandAria')">
         <span class="brand-mark"><IconSymbol name="cloud-upload" /></span>
         <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
-      <nav class="dashboard-nav" aria-label="Navegação principal">
-        <NuxtLink to="/dashboard"><IconSymbol name="grid" /> Meus arquivos</NuxtLink>
-        <NuxtLink to="/dashboard?view=recent"><IconSymbol name="clock" /> Recentes</NuxtLink>
-        <NuxtLink to="/favoritos" class="active"><IconSymbol name="star" /> Favoritos</NuxtLink>
-        <NuxtLink to="/trash"><IconSymbol name="trash" /> Lixeira</NuxtLink>
-        <NuxtLink to="/backups"><IconSymbol name="cloud-upload" /> App de backup</NuxtLink>
-        <NuxtLink to="/conta"><IconSymbol name="user" /> Minha conta</NuxtLink>
-      </nav>
+      <DashboardNav />
     </aside>
 
     <section class="dashboard-main favorites-main">
       <header class="dashboard-header">
         <div class="dashboard-heading-copy">
-          <p>Arquivos salvos para acesso rápido</p>
-          <h1>Favoritos</h1>
-          <p class="dashboard-subtitle">{{ filteredFiles.length }} arquivo{{ filteredFiles.length === 1 ? '' : 's' }} favorito{{ filteredFiles.length === 1 ? '' : 's' }}</p>
+          <p>{{ t('dash.favorites.subtitle') }}</p>
+          <h1>{{ t('dash.nav.favorites') }}</h1>
+          <p class="dashboard-subtitle">{{ tp('dash.favorites.count', filteredFiles.length) }}</p>
         </div>
         <div class="dashboard-header-tools">
           <LocaleSwitcher />
@@ -182,64 +189,66 @@ onMounted(async () => {
       <div class="favorites-toolbar">
         <label class="file-search">
           <IconSymbol name="search" />
-          <input v-model="search" type="search" placeholder="Buscar nos favoritos" />
+          <input v-model="search" type="search" :aria-label="t('dash.favorites.search')" :placeholder="t('dash.favorites.search')" />
         </label>
-        <div class="view-mode-control" role="group" aria-label="Modo de visualização">
-          <button type="button" :class="{ active: viewMode === 'list' }" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
+        <div class="view-mode-control" role="group" :aria-label="t('dash.view.aria')">
+          <button type="button" :class="{ active: viewMode === 'list' }" :aria-pressed="viewMode === 'list'" :aria-label="t('dash.view.list')" @click="viewMode = 'list'">
             <IconSymbol name="list" />
           </button>
-          <button type="button" :class="{ active: viewMode === 'grid' }" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
+          <button type="button" :class="{ active: viewMode === 'grid' }" :aria-pressed="viewMode === 'grid'" :aria-label="t('dash.view.grid')" @click="viewMode = 'grid'">
             <IconSymbol name="grid" />
           </button>
         </div>
       </div>
 
       <div v-if="selectedIds.length" class="bulk-toolbar">
-        <span class="selected-count">{{ selectedIds.length }} selecionado{{ selectedIds.length === 1 ? '' : 's' }}</span>
-        <button type="button" class="bulk-button" @click="downloadSelected">
-          <IconSymbol name="download" /> Baixar
+        <span class="selected-count">{{ tp('dash.bulk.selected', selectedIds.length) }}</span>
+        <button type="button" class="bulk-button" :disabled="downloading" @click="downloadSelected">
+          <IconSymbol name="download" /> {{ t('dash.bulk.download') }}
         </button>
-        <button type="button" class="bulk-clear-button" @click="selectedIds = []">Limpar</button>
+        <button type="button" class="bulk-clear-button" @click="selectedIds = []">{{ t('dash.bulk.clear') }}</button>
       </div>
 
       <p v-if="error" class="backup-manager-error" role="alert">{{ error }}</p>
-      <p v-if="loading" class="backup-manager-loading">Carregando favoritos…</p>
+      <p v-if="loading" class="backup-manager-loading" role="status">{{ t('dash.favorites.loading') }}</p>
 
-      <section v-else-if="filteredFiles.length" class="favorites-files" :class="{ 'favorites-files-grid': viewMode === 'grid' }" aria-label="Arquivos favoritos">
+      <section v-else-if="filteredFiles.length" class="favorites-files" :class="{ 'favorites-files-grid': viewMode === 'grid' }" :aria-label="t('dash.nav.favorites')">
         <div v-if="viewMode === 'list'" class="files-heading favorites-heading">
-          <span>Nome</span>
-          <span>Tamanho</span>
-          <span>Modificado</span>
+          <span>{{ t('dash.heading.name') }}</span>
+          <span>{{ t('dash.heading.size') }}</span>
+          <span>{{ t('dash.heading.modified') }}</span>
           <span />
         </div>
         <article v-for="file in filteredFiles" :key="file.id" class="favorites-file-card" :class="{ 'favorites-grid-item': viewMode === 'grid', 'is-selected': selectedIds.includes(file.id) }">
-          <input v-model="selectedIds" class="file-select-checkbox" type="checkbox" :value="file.id" :aria-label="`Selecionar ${file.name}`" />
+          <input v-model="selectedIds" class="file-select-checkbox" type="checkbox" :value="file.id" :aria-label="t('dash.trash.select', { name: file.name })" />
           <span class="file-type" :class="`type-${fileCategory(file)}`">
             <IconSymbol :name="categoryIcon(fileCategory(file))" />
           </span>
           <span class="favorites-file-info">
             <strong>{{ file.name }}</strong>
-            <small>{{ file.folder === '/' ? 'Meu armazenamento' : file.folder }}</small>
+            <small>{{ file.folder === '/' ? t('dash.root') : file.folder }}</small>
           </span>
           <span class="favorites-file-size">{{ formatSize(file.size) }}</span>
           <span class="favorites-file-date">{{ formatDate(file.modified) }}</span>
           <div class="favorites-file-actions">
-            <button type="button" aria-label="Baixar arquivo" title="Baixar" @click="downloadFile(file)">
+            <button type="button" :aria-label="t('dash.favorites.downloadAria', { name: file.name })" :title="t('dash.bulk.download')" @click="downloadFile(file)">
               <IconSymbol name="download" />
             </button>
-            <button type="button" class="is-favorite" aria-label="Remover dos favoritos" title="Remover dos favoritos" @click="removeFavorite(file)">
+            <button type="button" class="is-favorite" :aria-label="t('dash.favorites.removeAria', { name: file.name })" :title="t('dash.favorites.remove')" @click="removeFavorite(file)">
               <IconSymbol name="star" />
             </button>
           </div>
         </article>
       </section>
 
-      <section v-else class="favorites-empty">
+      <section v-else-if="!error" class="favorites-empty">
         <span><IconSymbol name="star" /></span>
-        <h2>Nenhum favorito encontrado</h2>
-        <p>Adicione estrelas aos arquivos no dashboard para vê-los aqui.</p>
-        <NuxtLink class="button button-primary" to="/dashboard">Ir para meus arquivos</NuxtLink>
+        <h2>{{ search.trim() ? t('dash.empty.search.title') : t('dash.empty.favorites.title') }}</h2>
+        <p>{{ search.trim() ? t('dash.empty.search.text') : t('dash.empty.favorites.text') }}</p>
+        <button v-if="search.trim()" class="button button-primary" type="button" @click="search = ''">{{ t('dash.favorites.clearSearch') }}</button>
+        <NuxtLink v-else class="button button-primary" to="/dashboard">{{ t('dash.favorites.goToFiles') }}</NuxtLink>
       </section>
+      <button v-else class="button button-outline" type="button" @click="refreshFavorites">{{ t('dash.favorites.retry') }}</button>
     </section>
   </main>
 </template>

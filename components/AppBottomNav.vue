@@ -2,24 +2,25 @@
 import { clearStoredSession, getStoredSessionValue, isJwtExpired } from '~/utils/session'
 
 const appPaths = ['/dashboard', '/favoritos', '/backups', '/backup', '/trash', '/conta', '/subscription', '/payment']
+const { t } = useT()
 const route = useRoute()
 const loggedIn = ref(false)
 const sheet = ref<'create' | 'more' | null>(null)
 
 const left = [
-  { to: '/dashboard', label: 'Arquivos', icon: 'grid' },
-  { to: '/favoritos', label: 'Favoritos', icon: 'star' },
+  { to: '/dashboard', label: 'dash.mobile.files', icon: 'grid' },
+  { to: '/favoritos', label: 'dash.nav.favorites', icon: 'star' },
 ] as const
 const right = [
-  { to: '/backups', label: 'Backups', icon: 'cloud-upload' },
+  { to: '/backups', label: 'dash.mobile.backups', icon: 'cloud-upload' },
 ] as const
 const more = [
-  { to: '/trash', label: 'Lixeira', icon: 'trash' },
-  { to: '/subscription', label: 'Assinatura', icon: 'credit-card' },
-  { to: '/conta', label: 'Conta', icon: 'user' },
-  { to: '/backup', label: 'App desktop', icon: 'laptop' },
-  { to: '/seguranca', label: 'Segurança', icon: 'shield' },
-  { to: '/contato', label: 'Ajuda', icon: 'share' },
+  { to: '/trash', label: 'dash.nav.trash', icon: 'trash' },
+  { to: '/subscription', label: 'dash.mobile.subscription', icon: 'credit-card' },
+  { to: '/conta', label: 'dash.mobile.account', icon: 'user' },
+  { to: '/backup', label: 'dash.mobile.desktop', icon: 'laptop' },
+  { to: '/seguranca', label: 'dash.mobile.security', icon: 'shield' },
+  { to: '/contato', label: 'dash.mobile.help', icon: 'share' },
 ] as const
 
 const visible = computed(() => loggedIn.value && appPaths.includes(route.path))
@@ -37,8 +38,7 @@ function toggle(name: 'create' | 'more') {
 async function create(action: 'upload' | 'new-folder') {
   sheet.value = null
   if (route.path !== '/dashboard') {
-    await navigateTo(action === 'upload' ? { path: '/dashboard', query: { upload: '1' } } : '/dashboard')
-    if (action === 'new-folder') setTimeout(() => window.dispatchEvent(new Event('nuvora:new-folder')), 700)
+    await navigateTo({ path: '/dashboard', query: { action } })
     return
   }
   window.dispatchEvent(new Event(`nuvora:${action}`))
@@ -69,36 +69,36 @@ watch(() => route.fullPath, () => {
   <template v-if="visible">
     <div v-if="sheet" class="app-sheet-backdrop" @click="sheet = null" />
 
-    <div v-if="sheet === 'create'" class="app-sheet" role="dialog" aria-label="Criar">
-      <button type="button" @click="create('upload')"><IconSymbol name="upload" /> Enviar arquivos</button>
-      <button type="button" @click="create('new-folder')"><IconSymbol name="folder" /> Nova pasta</button>
-      <NuxtLink to="/backup"><IconSymbol name="laptop" /> Backup do computador</NuxtLink>
+    <div v-if="sheet === 'create'" id="app-create-menu" class="app-sheet" role="region" :aria-label="t('dash.mobile.create')">
+      <button type="button" @click="create('upload')"><IconSymbol name="upload" /> {{ t('dash.upload.button') }}</button>
+      <button type="button" @click="create('new-folder')"><IconSymbol name="folder" /> {{ t('dash.newFolder') }}</button>
+      <NuxtLink to="/backup" @click="sheet = null"><IconSymbol name="laptop" /> {{ t('dash.mobile.computerBackup') }}</NuxtLink>
     </div>
 
-    <div v-if="sheet === 'more'" class="app-sheet app-sheet-grid" role="dialog" aria-label="Mais opções">
-      <NuxtLink v-for="item in more" :key="item.to" :to="item.to"><IconSymbol :name="item.icon" /> {{ item.label }}</NuxtLink>
+    <div v-if="sheet === 'more'" id="app-more-menu" class="app-sheet app-sheet-grid" role="region" :aria-label="t('dash.mobile.moreOptions')">
+      <NuxtLink v-for="item in more" :key="item.to" :to="item.to" :aria-current="route.path === item.to ? 'page' : undefined" @click="sheet = null"><IconSymbol :name="item.icon" /> {{ t(item.label) }}</NuxtLink>
       <div class="app-sheet-tools">
         <LocaleSwitcher />
         <ThemeToggle />
-        <button type="button" class="app-sheet-logout" @click="logout"><IconSymbol name="close" /> Sair</button>
+        <button type="button" class="app-sheet-logout" @click="logout"><IconSymbol name="close" /> {{ t('dash.logout') }}</button>
       </div>
     </div>
 
-    <nav class="app-bottom-nav" aria-label="Navegação principal">
-      <NuxtLink v-for="item in left" :key="item.to" :to="item.to" :class="{ active: route.path === item.to }">
+    <nav class="app-bottom-nav" :aria-label="t('dash.nav.aria')">
+      <NuxtLink v-for="item in left" :key="item.to" :to="item.to" :class="{ active: route.path === item.to }" :aria-current="route.path === item.to ? 'page' : undefined" @click="sheet = null">
         <IconSymbol :name="item.icon" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.label) }}</span>
       </NuxtLink>
-      <button class="app-bottom-fab" type="button" aria-label="Criar" :aria-expanded="sheet === 'create'" :class="{ open: sheet === 'create' }" @click="toggle('create')">
+      <button class="app-bottom-fab" type="button" :aria-label="t('dash.mobile.create')" :aria-controls="sheet === 'create' ? 'app-create-menu' : undefined" :aria-expanded="sheet === 'create'" :class="{ open: sheet === 'create' }" @click="toggle('create')">
         <IconSymbol name="plus" />
       </button>
-      <NuxtLink v-for="item in right" :key="item.to" :to="item.to" :class="{ active: route.path === item.to }">
+      <NuxtLink v-for="item in right" :key="item.to" :to="item.to" :class="{ active: route.path === item.to }" :aria-current="route.path === item.to ? 'page' : undefined" @click="sheet = null">
         <IconSymbol :name="item.icon" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.label) }}</span>
       </NuxtLink>
-      <button type="button" class="app-bottom-more" :class="{ active: moreActive || sheet === 'more' }" :aria-expanded="sheet === 'more'" @click="toggle('more')">
+      <button type="button" class="app-bottom-more" :class="{ active: moreActive || sheet === 'more' }" :aria-controls="sheet === 'more' ? 'app-more-menu' : undefined" :aria-expanded="sheet === 'more'" @click="toggle('more')">
         <IconSymbol name="list" />
-        <span>Mais</span>
+        <span>{{ t('dash.mobile.more') }}</span>
       </button>
     </nav>
   </template>

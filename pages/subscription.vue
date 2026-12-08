@@ -319,6 +319,7 @@ onBeforeUnmount(() => {
         <span class="brand-mark" aria-hidden="true"><IconSymbol name="cloud-upload" /></span>
         <span>nuvora<span class="brand-dot">.</span></span>
       </NuxtLink>
+      <NuxtLink v-if="subscription" class="panel-return-link" to="/dashboard"><IconSymbol name="arrow-right" /> {{ t('dash.trash.back') }}</NuxtLink>
 
       <header class="subscription-heading">
         <span class="eyebrow">{{ t('billing.sub.eyebrow') }}</span>
