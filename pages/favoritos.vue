@@ -2,6 +2,7 @@
 import { clearStoredSession, isJwtExpired, isUnauthorizedError } from '~/utils/session'
 import { getFileCategory, type FileCategory } from '~/utils/file-types'
 import { formatSize as formatByteSize } from '~/utils/format-size'
+import { collectFavoriteFiles } from '~/utils/favorite-files'
 
 type CloudFile = {
   id: string
@@ -83,16 +84,7 @@ async function refreshFavorites() {
     const result = await $fetch<{
       files: Array<{ key: string; name: string; folder: string; size: number; modified: string }>
     }>('/api/files/list', { headers: authHeaders(), query: { all: 'true' } })
-    files.value = result.files
-      .filter(file => favoriteIds.value.includes(file.key))
-      .map(file => ({
-        id: file.key,
-        name: file.name,
-        folder: file.folder,
-        size: file.size,
-        modified: Date.parse(file.modified),
-        mime: '',
-      }))
+    files.value = collectFavoriteFiles(result.files, favoriteIds.value)
   } catch (caught) {
     if (isUnauthorizedError(caught)) {
       clearStoredSession()

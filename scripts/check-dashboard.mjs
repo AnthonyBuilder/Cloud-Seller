@@ -4,12 +4,23 @@ import { animateFileItems } from '../utils/file-item-animation.ts'
 import { formatSize } from '../utils/format-size.ts'
 import { summarizeFolders } from '../utils/folder-summary.ts'
 import { addLargestFile } from '../utils/largest-files.ts'
+import { collectFavoriteFiles } from '../utils/favorite-files.ts'
 
 assert.equal(formatSize(0, 'en-US'), '0 B')
 assert.equal(formatSize(158_700_000, 'en-US'), '158.7 MB')
 assert.equal(formatSize(100_000_000_000, 'en-US'), '100.0 GB')
 assert.equal(formatSize(99_841_300_000, 'en-US'), '99.8 GB')
 assert.equal(formatSize(99_841_300_000, 'pt-BR'), '99,8 GB')
+
+const favoriteFiles = collectFavoriteFiles([
+  { key: 'root.txt', name: 'root.txt', folder: '/', size: 2, modified: '2026-01-01T00:00:00.000Z' },
+  { key: 'nested/file.txt', name: 'file.txt', folder: '/nested/', size: 7, modified: '2026-01-02T00:00:00.000Z' },
+  { key: 'nested/unknown.txt', name: 'unknown.txt', folder: '/nested/', size: 0, modified: '' },
+], ['nested/file.txt', 'nested/unknown.txt', 'missing.txt'])
+assert.deepEqual(favoriteFiles.map(file => file.id), ['nested/file.txt', 'nested/unknown.txt'])
+assert.equal(favoriteFiles[0].folder, '/nested/')
+assert.equal(favoriteFiles[0].modified, Date.parse('2026-01-02T00:00:00.000Z'))
+assert.equal(Number.isNaN(favoriteFiles[1].modified), true)
 
 const prefix = 'users/user-1/'
 assert.deepEqual(summarizeFolders([

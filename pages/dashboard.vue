@@ -1398,20 +1398,19 @@ async function deleteFile(file: CloudFile) {
         headers: authHeaders(),
         body: { key: file.id },
       })
-      await refreshStorageWithAnimation([`file:${file.id}`])
-      uploadMessage.value = t('dash.file.deleted', { name: file.name })
-      try {
-        await refreshSubscription()
-      } catch (caught) {
-        uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
-      }
-      return
+    } else {
+      await deleteRecord('files', file.id)
     }
-    await deleteRecord('files', file.id)
-    await refreshStorageWithAnimation([`file:${file.id}`])
-    uploadMessage.value = t('dash.file.deleted', { name: file.name })
   } catch (caught) {
     uploadMessage.value = serverError(caught, t('dash.file.deleteFailed'))
+    return
+  }
+  uploadMessage.value = t('dash.file.deleted', { name: file.name })
+  try {
+    await refreshStorageWithAnimation([`file:${file.id}`])
+    if (awsMode.value) await refreshSubscription()
+  } catch (caught) {
+    uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
   }
 }
 
@@ -1432,29 +1431,27 @@ async function deleteFolder(folder: CloudFolder) {
         headers: authHeaders(),
         body: { path: folder.path },
       })
-      await refreshStorageWithAnimation([`folder:${folder.path}`])
-      uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
-      try {
-        await refreshSubscription()
-      } catch (caught) {
-        uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
-      }
-      return
+    } else {
+      const descendantFolders = folders.value.filter(item =>
+        item.path.startsWith(folder.path)
+      )
+      const descendantFiles = files.value.filter(item =>
+        item.folder === folder.path || item.folder.startsWith(folder.path)
+      )
+
+      for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
+      for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
     }
-
-    const descendantFolders = folders.value.filter(item =>
-      item.path.startsWith(folder.path)
-    )
-    const descendantFiles = files.value.filter(item =>
-      item.folder === folder.path || item.folder.startsWith(folder.path)
-    )
-
-    for (const descendant of descendantFolders) await deleteRecord('folders', descendant.path)
-    for (const descendant of descendantFiles) await deleteRecord('files', descendant.id)
-    await refreshStorageWithAnimation([`folder:${folder.path}`])
-    uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
   } catch (caught) {
     uploadMessage.value = serverError(caught, t('dash.folder.deleteFailed'))
+    return
+  }
+  uploadMessage.value = t('dash.folder.deleted', { name: folder.name })
+  try {
+    await refreshStorageWithAnimation([`folder:${folder.path}`])
+    if (awsMode.value) await refreshSubscription()
+  } catch (caught) {
+    uploadMessage.value += ` ${serverError(caught, t('dash.bulk.refreshFail'))}`
   }
 }
 
